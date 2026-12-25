@@ -34,7 +34,8 @@ public final class ChatDelayQueue {
         long baseDelay = minimumDelayMillis == maximumDelayMillis
                 ? minimumDelayMillis
                 : random.nextLong(minimumDelayMillis, maximumDelayMillis + 1L);
-        long lengthDelay = Math.min(1800L, normalized.length() * 18L);
+        long lengthDelay = minimumDelayMillis == 0L && maximumDelayMillis == 0L
+                ? 0L : Math.min(1800L, normalized.length() * 18L);
         long scheduledAt = Math.max(nowMillis, nextAvailableAt) + baseDelay + lengthDelay;
         messages.add(new ScheduledMessage(normalized, scheduledAt));
         nextAvailableAt = scheduledAt;
