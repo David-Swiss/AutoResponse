@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 
 public final class AutoresponseScreen extends Screen {
     private final Screen parent;
-    private Button delayButton, aiButton, allMessagesButton, reconnectButton, requeueButton;
+    private Button delayButton, aiButton, allMessagesButton, reconnectButton;
     private Button minValue, maxValue;
 
     public AutoresponseScreen(Screen parent) {
@@ -23,28 +23,28 @@ public final class AutoresponseScreen extends Screen {
         delayButton = addRenderableWidget(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(!x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
-                    x.respondToEveryMessage(), x.reconnectEnabled(), x.autoRequeue());
+                    x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
         }).bounds(c - 112, top, 224, 22).build());
 
         aiButton = addRenderableWidget(Button.builder(label("Lokale KI", cfg.aiEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), !x.aiEnabled(),
-                    x.respondToEveryMessage(), x.reconnectEnabled(), x.autoRequeue());
+                    x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
         }).bounds(c - 112, top + 28, 224, 22).build());
 
         allMessagesButton = addRenderableWidget(Button.builder(label("Auf jede Nachricht reagieren", cfg.respondToEveryMessage()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
-                    !x.respondToEveryMessage(), x.reconnectEnabled(), x.autoRequeue());
+                    !x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
         }).bounds(c - 112, top + 56, 224, 22).build());
 
         reconnectButton = addRenderableWidget(Button.builder(label("Wiederverbinden", cfg.reconnectEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
-                    x.respondToEveryMessage(), !x.reconnectEnabled(), x.autoRequeue());
+                    x.respondToEveryMessage(), !x.reconnectEnabled());
             refresh();
         }).bounds(c - 112, top + 84, 224, 22).build());
 
@@ -60,15 +60,8 @@ public final class AutoresponseScreen extends Screen {
                 .bounds(c - 112, top + 162, 108, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Maximum +100 ms"), b -> adjust(100, false))
                 .bounds(c + 4, top + 162, 108, 20).build());
-        requeueButton = addRenderableWidget(Button.builder(label("Nach Duell neu einreihen", cfg.autoRequeue()), b -> {
-            AutoresponseConfig x = AutoresponseClient.config();
-            apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
-                    x.respondToEveryMessage(), x.reconnectEnabled(), !x.autoRequeue());
-            refresh();
-        }).bounds(c - 112, top + 190, 224, 22).build());
-
         addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
-                .bounds(c - 112, top + 218, 224, 22).build());
+                .bounds(c - 112, top + 190, 224, 22).build());
     }
 
     private void adjust(long amount, boolean minimumValue) {
@@ -80,10 +73,10 @@ public final class AutoresponseScreen extends Screen {
         refresh();
     }
 
-    private void apply(boolean delay, long min, long max, boolean ai, boolean all, boolean reconnect, boolean requeue) {
+    private void apply(boolean delay, long min, long max, boolean ai, boolean all, boolean reconnect) {
         AutoresponseConfig x = AutoresponseClient.config();
-        AutoresponseClient.updateConfig(new AutoresponseConfig(delay, min, max, ai, all, reconnect, requeue,
-                x.requeueCommand(), x.aiEndpoint(), x.aiModel()));
+        AutoresponseClient.updateConfig(new AutoresponseConfig(delay, min, max, ai, all, reconnect,
+                x.aiEndpoint(), x.aiModel()));
     }
 
     private void refresh() {
@@ -92,7 +85,6 @@ public final class AutoresponseScreen extends Screen {
         aiButton.setMessage(label("Lokale KI", x.aiEnabled()));
         allMessagesButton.setMessage(label("Auf jede Nachricht reagieren", x.respondToEveryMessage()));
         reconnectButton.setMessage(label("Wiederverbinden", x.reconnectEnabled()));
-        requeueButton.setMessage(label("Nach Duell neu einreihen", x.autoRequeue()));
         minValue.setMessage(Component.literal(x.minimumDelayMillis() + " ms"));
         maxValue.setMessage(Component.literal(x.maximumDelayMillis() + " ms"));
     }
