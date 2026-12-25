@@ -93,5 +93,5 @@ public final class AutoresponseScreen extends Screen {
         return Component.literal(name + ": " + (enabled ? "AN" : "AUS"));
     }
 
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 }
