@@ -27,6 +27,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static DuelManager duelManager;
     private static PollManager pollManager;
     private static volatile long connectionEpoch;
+    private static volatile boolean assistantRunning;
 
     @Override
     public void onInitializeClient() {
@@ -58,6 +59,8 @@ public final class AutoresponseClient implements ClientModInitializer {
             ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
                 connectionEpoch++;
                 chatDelayQueue.clear();
+                assistantRunning = false;
+                pollManager.stopSession();
                 reconnectManager.onDisconnect(client);
                 duelManager.onDisconnect();
             });
@@ -93,6 +96,27 @@ public final class AutoresponseClient implements ClientModInitializer {
 
     public static boolean queueChatMessage(String message) {
         return chatDelayQueue != null && chatDelayQueue.enqueue(message, System.currentTimeMillis());
+    }
+
+    public static boolean assistantRunning() { return assistantRunning; }
+
+    public static boolean startAssistant() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.getConnection() == null || assistantRunning) return false;
+        assistantRunning = true;
+        pollManager.startSession();
+        queueChatMessage("Hello! How are you?");
+        ensureOllamaReady().exceptionally(error -> {
+            LOGGER.warning("KI konnte beim Start nicht vorbereitet werden: " + error.getMessage());
+            return null;
+        });
+        return true;
+    }
+
+    public static void stopAssistant() {
+        assistantRunning = false;
+        if (pollManager != null) pollManager.stopSession();
+        if (chatDelayQueue != null) chatDelayQueue.clear();
     }
 
     public static long sessionEpoch() { return connectionEpoch; }
