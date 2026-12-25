@@ -81,13 +81,13 @@ public final class AutoresponseClient implements ClientModInitializer {
     }
 
     private static void tick(Minecraft client) {
-        if (client.getConnection() != null && client.screen == null) {
+        if (client.getConnection() != null) {
             chatDelayQueue.tick(System.currentTimeMillis(), message -> {
                 if (client.getConnection() != null) {
                     try {
-                        client.gui.setScreen(new ChatScreen(message));
+                        client.getConnection().sendChat(message);
                     } catch (RuntimeException exception) {
-                        LOGGER.warning("Chat-Nachricht konnte nicht gesendet werden: " + exception.getMessage());
+                        LOGGER.warning("KI-Chatnachricht konnte nicht gesendet werden: " + exception.getMessage());
                     }
                 }
             });
