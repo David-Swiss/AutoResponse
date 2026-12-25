@@ -18,7 +18,7 @@ class PollManagerTest {
     }
 
     @Test
-    void recordsOneYesOrNoVotePerPlayerAndCalculatesPercentages(@TempDir Path directory) {
+    void recordsOneYesOrNoVotePerPlayerAndCalculatesPercentages(@TempDir Path directory) throws java.io.IOException {
         PollManager polls = new PollManager(directory.resolve("feedback.properties"));
         for (int i = 0; i < 5; i++) polls.onAiReply();
 
