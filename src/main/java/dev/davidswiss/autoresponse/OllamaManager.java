@@ -52,7 +52,7 @@ public final class OllamaManager {
     }
 
     private void prepare(String chatEndpoint, String model) {
-        URI chatUri = URI.create(chatEndpoint);
+        URI chatUri = validateLocalEndpoint(chatEndpoint);
         String base = chatUri.getScheme() + "://" + chatUri.getRawAuthority();
         URI tagsUri = URI.create(base + "/api/tags");
         if (!apiAvailable(tagsUri)) {
@@ -71,6 +71,18 @@ public final class OllamaManager {
         }
         status = "Ollama bereit · " + model;
         AutoresponseClient.LOGGER.info(status);
+    }
+
+    private static URI validateLocalEndpoint(String endpoint) {
+        URI uri = URI.create(endpoint);
+        String host = uri.getHost();
+        boolean local = "127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host)
+                || "::1".equals(host) || "[::1]".equals(host);
+        if (!"http".equalsIgnoreCase(uri.getScheme()) || !local
+                || uri.getUserInfo() != null || uri.getFragment() != null) {
+            throw new IllegalArgumentException("Ollama darf nur über localhost/127.0.0.1 angesprochen werden.");
+        }
+        return uri;
     }
 
     private boolean apiAvailable(URI tagsUri) {
