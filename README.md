@@ -2,48 +2,56 @@
 
 Client-side Fabric mod for Minecraft Java 26.4.1 (Java 25).
 
-## Implemented in the current source
+## Funktionen
 
-- German settings screen, opened with **O**.
-- Adjustable outgoing AI-message delay with a variable pause based on message length.
-- Persistent settings in `config/autoresponse.properties`.
-- Incoming player-chat listener.
-- Per-player local profile: interaction count and a coarse conversation-style label. Full chat transcripts are not stored.
-- Optional local AI integration through an Ollama-compatible `/api/chat` endpoint.
-- English, concise AI replies that identify themselves as Autoresponse rather than pretending to be a human.
-- Mention-only replies by default, with a per-player and global cooldown.
-- Optional reconnect to the last known server, with a maximum of three attempts.
-- GitHub Actions CI build and JAR artifact upload when compilation succeeds.
+- Deutsches Einstellungs-GUI mit Taste **O**.
+- Schreibverzögerung mit variabler, nach Nachrichtenlänge abgestufter Pause; bei deaktivierter Verzögerung wird sofort gesendet.
+- Mindest- und Höchstverzögerung direkt im GUI einstellbar; Einstellungen werden gespeichert.
+- Eingehender Spielerchat wird erkannt und lokal ausgewertet.
+- Lokale Profile für bis zu 200 Spieler mit Interaktionsanzahl und grobem Kommunikationsstil; keine vollständigen Chatverläufe.
+- Optionale KI-Antworten über einen lokalen Ollama-kompatiblen `/api/chat`-Dienst.
+- Antworten sind Englisch, kurz und freundlich. Autoresponse gibt sich nicht als menschlicher Spieler aus.
+- Standardmäßig nur Antworten auf direkte Erwähnungen; alternativ alle Nachrichten mit Cooldowns und Duplikat-Schutz.
+- KI-Verbindung kann im GUI getestet werden.
+- Spielerprofile können im GUI gelöscht werden.
+- Live-Anzeige der gespeicherten Profile und der ausgehenden Nachrichten-Warteschlange.
+- Optionale Wiederverbindung mit maximal drei Versuchen.
+- Ausstehende Antworten werden beim Trennen vom Server verworfen.
+- GitHub Actions baut die Mod und lädt das JAR als Artefakt hoch.
 
-## Local AI setup
+## Lokale KI einrichten
 
-The mod does not bundle a model. AI is disabled by default and uses a local endpoint:
+Die Mod enthält kein KI-Modell. Die KI ist standardmäßig deaktiviert und nutzt:
 
-- Endpoint: `http://127.0.0.1:11434/api/chat`
-- Model: `qwen2.5:3b`
+- Endpunkt: `http://127.0.0.1:11434/api/chat`
+- Modell: `qwen2.5:3b`
 
-Enable `ki.aktiv=true` in `config/autoresponse.properties` after a compatible local service is running. By default, the assistant responds only when a message mentions your Minecraft name or `Autoresponse`. Set `ki.alle_nachrichten=true` to react to all player chat; the cooldowns still apply.
+Starte einen kompatiblen lokalen Ollama-Dienst und aktiviere anschließend `ki.aktiv=true` in `config/autoresponse.properties`. Im GUI lässt sich die Verbindung testen.
 
-The endpoint is intentionally restricted to localhost/127.0.0.1 so chat is not sent to a remote AI provider.
+Standardmäßig antwortet die KI nur, wenn dein Minecraft-Spielername oder `Autoresponse` direkt erwähnt wird. Mit `ki.alle_nachrichten=true` reagiert sie auf alle eingehenden Spielernachrichten; Cooldowns und Duplikat-Schutz bleiben aktiv.
 
-## Local player profiles
+Aus Datenschutzgründen akzeptiert die KI nur HTTP-Endpunkte auf `localhost`, `127.0.0.1` oder `::1`. Chat wird nicht an einen externen Anbieter übertragen.
 
-Profiles are stored in `config/autoresponse-players.properties`. They contain player names, interaction counts, last-seen timestamps, and a coarse style label—not complete chat logs. Delete that file to clear the profiles.
+## Spielergedächtnis
 
-## Reconnect behavior
+Profile liegen in `config/autoresponse-players.properties`. Gespeichert werden Spielername, Interaktionsanzahl, letzter Kontakt und ein grober Kommunikationsstil. Es werden keine vollständigen Chatverläufe gespeichert. Maximal 200 Profile. Im GUI kann der Profilspeicher geleert werden.
 
-Reconnect is opt-in. After a disconnect event, the mod waits five seconds and tries the last known server, with a maximum of three attempts and increasing delays. Minecraft does not expose a reliable distinction here between every intentional leave and every unexpected disconnect through this simple client event, so manually leaving may also trigger reconnect. Turn the setting off if that behavior is unwanted. It does not bypass server access controls or bans.
+## Wiederverbindung
 
-## Not included
+Die Funktion ist standardmäßig ausgeschaltet. Nach einem Disconnect wartet Autoresponse fünf Sekunden und versucht bis zu dreimal, den zuletzt bekannten Server zu erreichen. Minecraft unterscheidet in diesem einfachen Client-Event nicht zuverlässig zwischen jedem absichtlichen Verlassen und jeder unerwarteten Trennung. Deaktiviere die Funktion, wenn du nicht automatisch zurückverbunden werden möchtest. Server-Zugriffsbeschränkungen oder Bans werden nicht umgangen.
 
-This mod does not automate sword-PvP duels, combat, or match queues.
+## Grenzen
+
+- Keine Kampf-, Duel- oder PvP-Warteschlangen-Automatisierung.
+- KI-Antworten benötigen einen separat laufenden lokalen KI-Dienst.
+- Ein erfolgreicher CI-Build bestätigt die Kompilierung, ersetzt aber keinen vollständigen Ingame-Test auf jedem Server.
 
 ## Build
 
-Use Java 25 and Gradle 9.9.0:
+Java 25 und Gradle 9.9.0:
 
 ```sh
 gradle build
 ```
 
-The JAR is written to `build/libs/`.
+Das JAR wird unter `build/libs/` erstellt. GitHub Actions stellt das JAR als Workflow-Artefakt bereit.
