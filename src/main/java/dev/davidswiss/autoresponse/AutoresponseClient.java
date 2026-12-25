@@ -76,7 +76,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     }
 
     private static void tick(Minecraft client) {
-        if (client.getConnection() != null) {
+        if (client.getConnection() != null && client.screen == null) {
             chatDelayQueue.tick(System.currentTimeMillis(), message -> {
                 if (client.getConnection() != null) {
                     try {
