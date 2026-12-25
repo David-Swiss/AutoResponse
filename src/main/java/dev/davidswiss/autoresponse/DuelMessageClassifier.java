@@ -48,12 +48,13 @@ final class DuelMessageClassifier {
         if (containsAny(text, END) || text.matches("defeat[.! ]*")) {
             return Event.DUEL_END;
         }
-        if (containsAny(text, LOBBY)) return Event.LOBBY;
+        if (containsAny(text, LOBBY) || text.equals("lobby")) return Event.LOBBY;
         return Event.NONE;
     }
 
     static boolean isLobbyConfirmation(String raw) {
-        return containsAny(normalize(raw), LOBBY);
+        String text = normalize(raw);
+        return containsAny(text, LOBBY) || text.equals("lobby");
     }
 
     private static String normalize(String raw) {
