@@ -35,10 +35,16 @@ public record AutoresponseConfig(
         }
         long min = clamp(readLong(p, "schreibverzoegerung.minimum_ms", 900), 0, 60_000);
         long max = clamp(readLong(p, "schreibverzoegerung.maximum_ms", 2200), min, 120_000);
+        // One-time migration: enable the built-in Ollama workflow for existing installs.
+        // A later explicit GUI opt-out is preserved because the migration marker is saved.
+        if (!p.containsKey("ollama.autostart.migrated")) {
+            p.setProperty("ki.aktiv", "true");
+            p.setProperty("ollama.autostart.migrated", "true");
+        }
         AutoresponseConfig config = new AutoresponseConfig(
                 Boolean.parseBoolean(p.getProperty("schreibverzoegerung.aktiv", "true")),
                 min, max,
-                Boolean.parseBoolean(p.getProperty("ki.aktiv", "false")),
+                Boolean.parseBoolean(p.getProperty("ki.aktiv", "true")),
                 Boolean.parseBoolean(p.getProperty("ki.alle_nachrichten", "false")),
                 Boolean.parseBoolean(p.getProperty("verbindung.automatisch_wiederherstellen", "false")),
                 p.getProperty("ki.endpoint", "http://127.0.0.1:11434/api/chat"),
@@ -54,6 +60,7 @@ public record AutoresponseConfig(
         p.setProperty("schreibverzoegerung.minimum_ms", Long.toString(minimumDelayMillis));
         p.setProperty("schreibverzoegerung.maximum_ms", Long.toString(maximumDelayMillis));
         p.setProperty("ki.aktiv", Boolean.toString(aiEnabled));
+        p.setProperty("ollama.autostart.migrated", "true");
         p.setProperty("ki.alle_nachrichten", Boolean.toString(respondToEveryMessage));
         p.setProperty("ki.endpoint", aiEndpoint);
         p.setProperty("ki.modell", aiModel);
