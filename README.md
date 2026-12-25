@@ -35,6 +35,8 @@ Die Mod enthält weder das Ollama-Programm noch das KI-Modell. **Ollama muss ein
 
 Der erste Modell-Download benötigt Internet und kann mehrere Minuten dauern. Der Dienst wird ausschließlich lokal angesprochen; Chatnachrichten werden nicht an einen externen Anbieter übertragen.
 
+Die Abstimmungsdaten werden dauerhaft in `config/autoresponse-feedback.properties` zusammengefasst. Jede einzelne Stimme wird zusätzlich mit Spielername, Antwort und lokalem Zeitstempel in `config/autoresponse-feedback-votes.csv` protokolliert. Umfragen laufen 60 Sekunden und haben fünf Minuten Abstand.
+
 ## Spielergedächtnis
 
 Profile liegen in `config/autoresponse-players.properties`. Gespeichert werden Spielername, Interaktionsanzahl, letzter Kontakt und ein grober Kommunikationsstil. Es werden keine vollständigen Chatverläufe gespeichert. Maximal 200 Profile. Im GUI kann der Profilspeicher geleert werden.
