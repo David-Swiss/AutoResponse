@@ -41,7 +41,7 @@ public final class AutoresponseClient implements ClientModInitializer {
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null) {
                     String text = message.getString();
-                    chatAssistant.onPlayerMessage(sender.getName(), text);
+                    chatAssistant.onPlayerMessage(sender.name(), text);
                     duelQueueManager.onServerMessage(text);
                 }
             });
