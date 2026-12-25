@@ -52,8 +52,6 @@ public final class ChatAssistant {
         long now = System.currentTimeMillis();
         boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
         boolean conversationActive = activeConversationsUntil.getOrDefault(normalizedSender, 0L) > now;
-        if (!duelActive && !AutoresponseClient.assistantRunning()
-                && !config.respondToEveryMessage() && !mentioned && !conversationActive) return;
         if (mentioned || conversationActive || AutoresponseClient.assistantRunning()) {
             activeConversationsUntil.put(normalizedSender, now + 90_000L);
         }
