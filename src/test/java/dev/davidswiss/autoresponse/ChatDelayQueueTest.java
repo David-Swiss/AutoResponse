@@ -12,7 +12,7 @@ class ChatDelayQueueTest {
     void rejectsCommandsAndNormalizesLineBreaks() {
         ChatDelayQueue queue = new ChatDelayQueue(0, 0);
         assertFalse(queue.enqueue("/op player", 0));
-        assertTrue(queue.enqueue("hello\\n/op player", 0));
+        assertTrue(queue.enqueue("hello\n/op player", 0));
         List<String> sent = new ArrayList<>();
         queue.tick(Long.MAX_VALUE, sent::add);
         assertEquals(List.of("hello /op player"), sent);
