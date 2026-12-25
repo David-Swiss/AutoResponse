@@ -71,4 +71,7 @@ public final class PollManager {
     }
 
     public int promptCount() { return prompts.get(); }
+    public int helpfulCount() { return helpful.get(); }
+    public int notHelpfulCount() { return notHelpful.get(); }
+    public int suggestionCount() { return suggestions.get(); }
 }
