@@ -30,14 +30,14 @@ public final class AutoresponseScreen extends Screen {
         aiButton = addRenderableWidget(Button.builder(label("Lokale KI", cfg.aiEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), !x.aiEnabled(),
-                    x.respondToEveryMessage(), x.reconnectEnabled());
+                    x.respondToEveryMessage(), x.reconnectEnabled(), x.autoRequeue());
             refresh();
         }).bounds(c - 112, top + 28, 224, 22).build());
 
         allMessagesButton = addRenderableWidget(Button.builder(label("Auf jede Nachricht reagieren", cfg.respondToEveryMessage()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
-                    !x.respondToEveryMessage(), x.reconnectEnabled());
+                    !x.respondToEveryMessage(), x.reconnectEnabled(), x.autoRequeue());
             refresh();
         }).bounds(c - 112, top + 56, 224, 22).build());
 
@@ -101,5 +101,5 @@ public final class AutoresponseScreen extends Screen {
         return Component.literal(name + ": " + (enabled ? "AN" : "AUS"));
     }
 
-    @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { minecraft.setScreen(parent); }
 }
