@@ -19,7 +19,9 @@ final class DuelMessageClassifier {
             "you were defeated", "you have been defeated", "has defeated you",
             "you forfeited the duel", "the duel has ended", "duel ended",
             "the match has ended", "match ended", "the duel was cancelled",
-            "the duel was canceled", "opponent forfeited", "opponent has forfeited"
+            "the duel was canceled", "opponent forfeited", "opponent has forfeited",
+            "match aborted", "the match was aborted", "duel aborted", "the duel was aborted",
+            "game aborted", "the game was aborted", "match was cancelled", "match was canceled"
     };
     private static final String[] LOBBY = {
             "back to the lobby", "back in the lobby", "returned to the lobby",
@@ -27,7 +29,8 @@ final class DuelMessageClassifier {
             "you have been sent to the lobby", "sent you to the lobby",
             "teleported to the lobby", "you have returned to the lobby",
             "sending you back to the lobby",
-            "you are being sent back to the lobby"
+            "you are being sent back to the lobby", "back to lobby", "back in lobby",
+            "returned to lobby", "lobby"
     };
     private static final String[] QUEUE = {
             "joined the queue", "added to the queue", "you are now queued",
@@ -42,7 +45,9 @@ final class DuelMessageClassifier {
         if (text.isEmpty()) return Event.NONE;
         if (containsAny(text, QUEUE)) return Event.QUEUE_CONFIRMATION;
         if (containsAny(text, START)) return Event.DUEL_START;
-        if (containsAny(text, END)) return Event.DUEL_END;
+        if (containsAny(text, END) || Pattern.compile("(?<![a-z0-9])defeat(?![a-z0-9])").matcher(text).find()) {
+            return Event.DUEL_END;
+        }
         if (containsAny(text, LOBBY)) return Event.LOBBY;
         return Event.NONE;
     }
