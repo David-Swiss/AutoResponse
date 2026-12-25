@@ -32,7 +32,7 @@ public final class PollManager {
         nextAllowedAt = now + POLL_COOLDOWN_MS;
         active = true;
         return question + "  1) " + options[0] + "  2) " + options[1]
-                + "  3) " + options[2] + "  (vote: 1, 2 or 3)";
+                + "  3) " + options[2] + "  (type: vote 1, vote 2 or vote 3)";
     }
 
     public synchronized void onPlayerMessage(String player, String message) {
@@ -42,9 +42,9 @@ public final class PollManager {
             return;
         }
         String value = message.strip().toLowerCase(Locale.ROOT);
-        if (!value.matches("(?:vote\\s*)?[1-3]")) return;
+        if (!value.matches("vote\\s+[1-3]")) return;
         if (votes.size() >= MAX_VOTERS && !votes.containsKey(player.toLowerCase(Locale.ROOT))) return;
-        int choice = Integer.parseInt(value.replace("vote", "").strip()) - 1;
+        int choice = Integer.parseInt(value.substring(4).strip()) - 1;
         votes.put(player.toLowerCase(Locale.ROOT), choice);
     }
 
