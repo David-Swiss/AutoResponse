@@ -1,5 +1,6 @@
 package dev.davidswiss.autoresponse;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -93,5 +94,5 @@ public final class AutoresponseScreen extends Screen {
         return Component.literal(name + ": " + (enabled ? "AN" : "AUS"));
     }
 
-    @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { Minecraft.getInstance().gui.setScreen(parent); }
 }
