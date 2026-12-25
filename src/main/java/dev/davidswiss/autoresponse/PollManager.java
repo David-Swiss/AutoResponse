@@ -33,7 +33,7 @@ public final class PollManager {
     }
 
     public String feedbackPrompt(String player) {
-        return "Quick AI feedback: was that helpful? Reply 'helpful', 'not helpful', or tell me what to improve.";
+        return "Quick AI feedback: was that helpful? Reply 'helpful', 'not helpful', or use 'improve: ...' to suggest a change.";
     }
 
     /** Returns true when the message was consumed as feedback rather than conversation input. */
@@ -51,8 +51,8 @@ public final class PollManager {
             helpful.incrementAndGet();
         } else if (value.equals("not helpful") || value.equals("no") || value.equals("👎")) {
             notHelpful.incrementAndGet();
-        } else if (value.length() >= 3 && value.length() <= 240
-                && !value.startsWith("/") && !value.contains("http")) {
+        } else if (value.startsWith("improve:") && value.length() >= 11 && value.length() <= 240
+                && !value.contains("http")) {
             suggestions.incrementAndGet();
         } else {
             return false;
