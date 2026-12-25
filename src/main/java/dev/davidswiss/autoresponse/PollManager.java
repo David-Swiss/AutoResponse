@@ -76,7 +76,8 @@ public final class PollManager {
         int count = replyCounts.merge(key, 1, Integer::sum);
         long now = System.currentTimeMillis();
         long last = lastPromptAt.getOrDefault(key, 0L);
-        if (count % PROMPT_EVERY_REPLIES != 0 || now - last < FEEDBACK_COOLDOWN_MS) return false;
+        if (waitingForFeedback.containsKey(key)
+                || count % PROMPT_EVERY_REPLIES != 0 || now - last < FEEDBACK_COOLDOWN_MS) return false;
         waitingForFeedback.put(key, now);
         lastPromptAt.put(key, now);
         prompts.incrementAndGet();
