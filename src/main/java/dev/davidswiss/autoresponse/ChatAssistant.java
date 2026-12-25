@@ -6,10 +6,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Rate-limited, mention-aware chat assistant. */
+/** Duel-aware, rate-limited chat assistant with compact per-player memory. */
 public final class ChatAssistant {
-    private static final long PLAYER_COOLDOWN_MS = 20_000L;
-    private static final long GLOBAL_COOLDOWN_MS = 6_000L;
+    private static final long PLAYER_COOLDOWN_MS = 8_000L;
+    private static final long DUEL_PLAYER_COOLDOWN_MS = 4_000L;
+    private static final long GLOBAL_COOLDOWN_MS = 3_000L;
     private static final long DUPLICATE_WINDOW_MS = 30_000L;
 
     private final PlayerMemoryStore memory;
@@ -32,31 +33,35 @@ public final class ChatAssistant {
         if (client.player == null || client.getConnection() == null
                 || sender.equalsIgnoreCase(client.player.getName().getString())) return;
 
-        // Learn from incoming chat even when AI replies are disabled.
         String profile = memory.observe(sender, clean);
         AutoresponseConfig config = AutoresponseClient.config();
         if (!config.aiEnabled()) return;
 
+        boolean duelActive = AutoresponseClient.duelManager() != null
+                && AutoresponseClient.duelManager().isActive();
         String lower = clean.toLowerCase(Locale.ROOT);
         String ownName = client.player.getName().getString().toLowerCase(Locale.ROOT);
         boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
-        if (!config.respondToEveryMessage() && !mentioned) return;
+        if (!duelActive && !config.respondToEveryMessage() && !mentioned) return;
 
         long now = System.currentTimeMillis();
-        String duplicateKey = sender.toLowerCase(Locale.ROOT) + ":" + lower;
+        String normalizedSender = sender.toLowerCase(Locale.ROOT);
+        String duplicateKey = normalizedSender + ":" + lower;
         Long previous = recentMessages.put(duplicateKey, now);
         if (previous != null && now - previous < DUPLICATE_WINDOW_MS) return;
         recentMessages.entrySet().removeIf(entry -> now - entry.getValue() > DUPLICATE_WINDOW_MS);
 
+        long playerCooldown = duelActive ? DUEL_PLAYER_COOLDOWN_MS : PLAYER_COOLDOWN_MS;
         if (now < globalCooldownUntil
-                || now - playerCooldowns.getOrDefault(sender.toLowerCase(Locale.ROOT), 0L) < PLAYER_COOLDOWN_MS) return;
+                || now - playerCooldowns.getOrDefault(normalizedSender, 0L) < playerCooldown) return;
 
         globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
-        playerCooldowns.put(sender.toLowerCase(Locale.ROOT), now);
+        playerCooldowns.put(normalizedSender, now);
 
-        AutoresponseClient.ollamaStatus();
         AutoresponseClient.ensureOllamaReady().thenCompose(ignored ->
-                ai.generate(config.aiEndpoint(), config.aiModel(), sender, profile, clean))
+                ai.generate(config.aiEndpoint(), config.aiModel(), sender,
+                        duelActive ? profile + ", context=active sword chat duel; keep it playful and sportsmanlike" : profile,
+                        clean))
                 .thenAccept(reply -> {
                     if (reply != null && !reply.isBlank() && Minecraft.getInstance().getConnection() != null) {
                         AutoresponseClient.queueChatMessage(reply);

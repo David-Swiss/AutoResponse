@@ -23,6 +23,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static ChatAssistant chatAssistant;
     private static ReconnectManager reconnectManager;
     private static OllamaManager ollamaManager;
+    private static DuelManager duelManager;
 
     @Override
     public void onInitializeClient() {
@@ -37,17 +38,25 @@ public final class AutoresponseClient implements ClientModInitializer {
             chatAssistant = new ChatAssistant(memoryStore, aiClient);
             reconnectManager = new ReconnectManager();
             ollamaManager = new OllamaManager();
+            duelManager = new DuelManager();
             AutoresponseKeybinds.register();
+
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null) {
-                    String text = message.getString();
-                    chatAssistant.onPlayerMessage(sender.name(), text);
+                    chatAssistant.onPlayerMessage(sender.name(), message.getString());
+                } else {
+                    duelManager.onServerMessage(message.getString());
                 }
             });
+            ClientReceiveMessageEvents.GAME.register((message, overlay) ->
+                    duelManager.onServerMessage(message.getString()));
+
             ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
                 chatDelayQueue.clear();
                 reconnectManager.onDisconnect(client);
+                duelManager.onDisconnect();
             });
+            ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> duelManager.onJoin());
             ClientTickEvents.END_CLIENT_TICK.register(AutoresponseClient::tick);
             LOGGER.info("Autoresponse ready. Press O for settings.");
             if (config.aiEnabled()) ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel());
@@ -65,6 +74,7 @@ public final class AutoresponseClient implements ClientModInitializer {
         }
         reconnectManager.rememberServer(client);
         reconnectManager.tick(client, config.reconnectEnabled());
+        duelManager.tick(client);
     }
 
     public static boolean queueChatMessage(String message) {
@@ -76,6 +86,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static int playerProfileCount() { return memoryStore == null ? 0 : memoryStore.playerCount(); }
     public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
     public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }
+    public static DuelManager duelManager() { return duelManager; }
 
     public static java.util.concurrent.CompletableFuture<Void> ensureOllamaReady() {
         if (ollamaManager == null || config == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Ollama nicht initialisiert"));

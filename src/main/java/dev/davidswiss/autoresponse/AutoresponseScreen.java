@@ -68,7 +68,7 @@ public final class AutoresponseScreen extends Screen {
             AutoresponseClient.clearPlayerProfiles();
             refresh();
         }).bounds(c - 112, top + 200, 224, 20).build());
-        statusButton = addRenderableWidget(Button.builder(statusText(), b -> {})
+        statusButton = addRenderableWidget(Button.builder(duelStatusText(), b -> {})
                 .bounds(c - 112, top + 224, 224, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
                 .bounds(c - 112, top + 248, 224, 20).build());
@@ -113,11 +113,12 @@ public final class AutoresponseScreen extends Screen {
         reconnectButton.setMessage(label("Wiederverbinden", x.reconnectEnabled()));
         minValue.setMessage(Component.literal(x.minimumDelayMillis() + " ms"));
         maxValue.setMessage(Component.literal(x.maximumDelayMillis() + " ms"));
-        statusButton.setMessage(statusText());
+        statusButton.setMessage(duelStatusText());
     }
 
-    private static Component statusText() {
-        return Component.literal("KI: " + AutoresponseClient.ollamaStatus());
+    private static Component duelStatusText() {
+        DuelManager manager = AutoresponseClient.duelManager();
+        return Component.literal("Duell: " + (manager == null ? "nicht initialisiert" : manager.status()));
     }
 
     private static Component label(String name, boolean enabled) {
