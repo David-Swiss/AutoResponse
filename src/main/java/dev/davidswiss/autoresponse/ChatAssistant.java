@@ -39,7 +39,7 @@ public final class ChatAssistant {
                 || sender.equalsIgnoreCase(client.player.getName().getString())) return;
 
         PollManager feedback = AutoresponseClient.pollManager();
-        if (feedback != null && feedback.recordFeedback(sender, clean)) return;
+        if (feedback != null && feedback.recordVote(sender, clean)) return;
 
         AutoresponseConfig config = AutoresponseClient.config();
         if (config == null || !config.aiEnabled() || !AutoresponseClient.assistantRunning()) return;
