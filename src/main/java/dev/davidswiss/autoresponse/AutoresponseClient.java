@@ -15,15 +15,20 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static final Logger LOGGER = Logger.getLogger(MOD_ID);
     private static AutoresponseConfig config;
     private static ChatDelayQueue chatDelayQueue;
+    private static Path configPath;
 
     @Override
     public void onInitializeClient() {
-        Path configPath = FabricLoader.getInstance().getConfigDir().resolve("autoresponse.properties");
+        configPath = FabricLoader.getInstance().getConfigDir().resolve("autoresponse.properties");
         try {
             config = AutoresponseConfig.load(configPath);
-            chatDelayQueue = new ChatDelayQueue(config.minimumDelayMillis(), config.maximumDelayMillis());
+            chatDelayQueue = new ChatDelayQueue(
+                    config.enabled() ? config.minimumDelayMillis() : 0L,
+                    config.enabled() ? config.maximumDelayMillis() : 0L
+            );
+            AutoresponseKeybinds.register();
             ClientTickEvents.END_CLIENT_TICK.register(AutoresponseClient::tick);
-            LOGGER.info("Autoresponse initialized. Chat delay: " + config.minimumDelayMillis() + "-" + config.maximumDelayMillis() + " ms.");
+            LOGGER.info("Autoresponse initialized. Open settings with the configured key (default O).");
         } catch (IOException exception) {
             LOGGER.log(Level.SEVERE, "Could not load Autoresponse configuration.", exception);
             throw new IllegalStateException("Autoresponse configuration could not be loaded", exception);
@@ -37,9 +42,9 @@ public final class AutoresponseClient implements ClientModInitializer {
         });
     }
 
-    /** Queue an AI-generated chat line; it will be sent on a later client tick. */
+    /** Queues a generated chat line; it is sent only while connected to a server. */
     public static boolean queueChatMessage(String message) {
-        if (chatDelayQueue == null) return false;
+        if (chatDelayQueue == null || !config.enabled()) return false;
         return chatDelayQueue.enqueue(message, System.currentTimeMillis());
     }
 
@@ -51,5 +56,18 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static ChatDelayQueue chatDelayQueue() {
         if (chatDelayQueue == null) throw new IllegalStateException("Autoresponse has not been initialized");
         return chatDelayQueue;
+    }
+
+    public static void updateConfig(AutoresponseConfig updated) {
+        config = updated;
+        chatDelayQueue.setDelayRange(
+                updated.enabled() ? updated.minimumDelayMillis() : 0L,
+                updated.enabled() ? updated.maximumDelayMillis() : 0L
+        );
+        try {
+            updated.save(configPath);
+        } catch (IOException exception) {
+            LOGGER.log(Level.SEVERE, "Einstellungen konnten nicht gespeichert werden.", exception);
+        }
     }
 }
