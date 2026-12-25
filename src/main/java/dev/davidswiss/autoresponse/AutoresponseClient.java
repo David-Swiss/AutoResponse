@@ -67,6 +67,12 @@ public final class AutoresponseClient implements ClientModInitializer {
 
     public static AutoresponseConfig config() { return config; }
     public static ChatDelayQueue chatDelayQueue() { return chatDelayQueue; }
+    public static int playerProfileCount() { return memoryStore == null ? 0 : memoryStore.playerCount(); }
+    public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
+    public static java.util.concurrent.CompletableFuture<String> testAiConnection() {
+        if (aiClient == null || config == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("KI nicht initialisiert"));
+        return aiClient.generate(config.aiEndpoint(), config.aiModel(), "Test", "neutral", "Reply with the single word OK.");
+    }
 
     public static void updateConfig(AutoresponseConfig updated) {
         config = updated;
