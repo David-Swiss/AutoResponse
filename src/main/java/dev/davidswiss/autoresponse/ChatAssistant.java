@@ -21,6 +21,7 @@ public final class ChatAssistant {
     private final Map<String, Long> playerCooldowns = new ConcurrentHashMap<>();
     private final Map<String, Long> recentMessages = new ConcurrentHashMap<>();
     private final Map<String, Deque<String>> conversations = new ConcurrentHashMap<>();
+    private final Map<String, Long> activeConversationsUntil = new ConcurrentHashMap<>();
     private volatile long globalCooldownUntil;
 
     public ChatAssistant(PlayerMemoryStore memory, LocalAiClient ai) {
@@ -47,12 +48,14 @@ public final class ChatAssistant {
                 && AutoresponseClient.duelManager().isActive();
         String lower = clean.toLowerCase(Locale.ROOT);
         String ownName = client.player.getName().getString().toLowerCase(Locale.ROOT);
+        String normalizedSender = sender.toLowerCase(Locale.ROOT);
+        long now = System.currentTimeMillis();
         boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
-        if (!duelActive && !config.respondToEveryMessage() && !mentioned) return;
+        boolean conversationActive = activeConversationsUntil.getOrDefault(normalizedSender, 0L) > now;
+        if (!duelActive && !config.respondToEveryMessage() && !mentioned && !conversationActive) return;
+        if (mentioned || conversationActive) activeConversationsUntil.put(normalizedSender, now + 90_000L);
 
         String profile = memory.observe(sender, clean);
-        long now = System.currentTimeMillis();
-        String normalizedSender = sender.toLowerCase(Locale.ROOT);
         String duplicateKey = normalizedSender + ":" + lower;
         Long previous = recentMessages.put(duplicateKey, now);
         if (previous != null && now - previous < DUPLICATE_WINDOW_MS) return;
