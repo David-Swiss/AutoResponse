@@ -30,7 +30,7 @@ final class DuelMessageClassifier {
             "teleported to the lobby", "you have returned to the lobby",
             "sending you back to the lobby",
             "you are being sent back to the lobby", "back to lobby", "back in lobby",
-            "returned to lobby", "lobby"
+            "returned to lobby"
     };
     private static final String[] QUEUE = {
             "joined the queue", "added to the queue", "you are now queued",
@@ -45,7 +45,7 @@ final class DuelMessageClassifier {
         if (text.isEmpty()) return Event.NONE;
         if (containsAny(text, QUEUE)) return Event.QUEUE_CONFIRMATION;
         if (containsAny(text, START)) return Event.DUEL_START;
-        if (containsAny(text, END) || Pattern.compile("(?<![a-z0-9])defeat(?![a-z0-9])").matcher(text).find()) {
+        if (containsAny(text, END) || text.matches("defeat[.! ]*")) {
             return Event.DUEL_END;
         }
         if (containsAny(text, LOBBY)) return Event.LOBBY;
