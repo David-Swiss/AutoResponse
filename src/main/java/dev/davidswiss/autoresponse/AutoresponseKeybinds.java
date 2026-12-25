@@ -20,7 +20,7 @@ public final class AutoresponseKeybinds {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (OPEN_SETTINGS.consumeClick()) {
-                client.setScreen(new AutoresponseScreen(null));
+                client.gui.setScreen(new AutoresponseScreen(null));
             }
         });
     }
