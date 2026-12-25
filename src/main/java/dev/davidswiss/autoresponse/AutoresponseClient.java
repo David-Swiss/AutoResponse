@@ -2,6 +2,8 @@ package dev.davidswiss.autoresponse;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
@@ -16,58 +18,55 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static AutoresponseConfig config;
     private static ChatDelayQueue chatDelayQueue;
     private static Path configPath;
+    private static PlayerMemoryStore memoryStore;
+    private static LocalAiClient aiClient;
+    private static ChatAssistant chatAssistant;
+    private static ReconnectManager reconnectManager;
 
     @Override
     public void onInitializeClient() {
         configPath = FabricLoader.getInstance().getConfigDir().resolve("autoresponse.properties");
         try {
             config = AutoresponseConfig.load(configPath);
-            chatDelayQueue = new ChatDelayQueue(
-                    config.enabled() ? config.minimumDelayMillis() : 0L,
-                    config.enabled() ? config.maximumDelayMillis() : 0L
-            );
+            chatDelayQueue = new ChatDelayQueue(config.minimumDelayMillis(), config.maximumDelayMillis());
+            memoryStore = new PlayerMemoryStore(FabricLoader.getInstance().getConfigDir().resolve("autoresponse-players.properties"));
+            memoryStore.load();
+            aiClient = new LocalAiClient();
+            chatAssistant = new ChatAssistant(memoryStore, aiClient);
+            reconnectManager = new ReconnectManager();
             AutoresponseKeybinds.register();
+            ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
+                if (sender != null) chatAssistant.onPlayerMessage(sender.getName(), message.getString());
+            });
+            ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reconnectManager.onDisconnect(client));
             ClientTickEvents.END_CLIENT_TICK.register(AutoresponseClient::tick);
-            LOGGER.info("Autoresponse initialized. Open settings with the configured key (default O).");
+            LOGGER.info("Autoresponse ready. Press O for settings.");
         } catch (IOException exception) {
-            LOGGER.log(Level.SEVERE, "Could not load Autoresponse configuration.", exception);
-            throw new IllegalStateException("Autoresponse configuration could not be loaded", exception);
+            LOGGER.log(Level.SEVERE, "Autoresponse configuration could not be loaded.", exception);
+            throw new IllegalStateException(exception);
         }
     }
 
     private static void tick(Minecraft client) {
-        if (client.getConnection() == null) return;
-        chatDelayQueue.tick(System.currentTimeMillis(), message -> {
-            if (client.getConnection() != null) client.getConnection().sendChat(message);
-        });
+        if (client.getConnection() != null) {
+            chatDelayQueue.tick(System.currentTimeMillis(), message -> {
+                if (client.getConnection() != null) client.getConnection().sendChat(message);
+            });
+        }
+        reconnectManager.tick(client, config.reconnectEnabled());
     }
 
-    /** Queues a generated chat line; it is sent only while connected to a server. */
     public static boolean queueChatMessage(String message) {
-        if (chatDelayQueue == null || !config.enabled()) return false;
-        return chatDelayQueue.enqueue(message, System.currentTimeMillis());
+        return chatDelayQueue != null && chatDelayQueue.enqueue(message, System.currentTimeMillis());
     }
 
-    public static AutoresponseConfig config() {
-        if (config == null) throw new IllegalStateException("Autoresponse has not been initialized");
-        return config;
-    }
-
-    public static ChatDelayQueue chatDelayQueue() {
-        if (chatDelayQueue == null) throw new IllegalStateException("Autoresponse has not been initialized");
-        return chatDelayQueue;
-    }
+    public static AutoresponseConfig config() { return config; }
+    public static ChatDelayQueue chatDelayQueue() { return chatDelayQueue; }
 
     public static void updateConfig(AutoresponseConfig updated) {
         config = updated;
-        chatDelayQueue.setDelayRange(
-                updated.enabled() ? updated.minimumDelayMillis() : 0L,
-                updated.enabled() ? updated.maximumDelayMillis() : 0L
-        );
-        try {
-            updated.save(configPath);
-        } catch (IOException exception) {
-            LOGGER.log(Level.SEVERE, "Einstellungen konnten nicht gespeichert werden.", exception);
-        }
+        chatDelayQueue.setDelayRange(updated.minimumDelayMillis(), updated.maximumDelayMillis());
+        try { updated.save(configPath); }
+        catch (IOException exception) { LOGGER.log(Level.SEVERE, "Settings could not be saved.", exception); }
     }
 }
