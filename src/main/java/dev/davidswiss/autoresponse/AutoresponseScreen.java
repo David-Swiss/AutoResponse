@@ -19,7 +19,7 @@ public final class AutoresponseScreen extends Screen {
     @Override
     protected void init() {
         int c = width / 2;
-        int top = Math.max(8, Math.min(height - 304, height / 2 - 152));
+        int top = Math.max(8, Math.min(height - 316, height / 2 - 158));
         AutoresponseConfig cfg = AutoresponseClient.config();
 
         delayButton = addRenderableWidget(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
