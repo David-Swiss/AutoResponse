@@ -5,87 +5,151 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class AutoresponseScreen extends Screen {
+    private static final int BUTTON_HEIGHT = 20;
+    private static final int ROW_STEP = 24;
+    private static final int VIEW_TOP = 38;
+    private static final int VIEW_BOTTOM_MARGIN = 30;
+
     private final Screen parent;
+    private final List<Button> scrollButtons = new ArrayList<>();
     private Button delayButton, aiButton, allMessagesButton, reconnectButton, startButton;
     private Button minValue, maxValue, testAiButton, profilesButton, statusButton, pollStatsButton, pollTimeButton;
     private long lastStatusRefresh;
+    private int scrollOffset;
+    private int maxScroll;
 
     public AutoresponseScreen(Screen parent) {
-        super(Component.literal("Autoresponse"));
+        super(Component.literal("AutoResponse"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        int c = width / 2;
-        int top = Math.max(8, Math.min(height - 340, height / 2 - 170));
+        scrollButtons.clear();
+        clearWidgets();
+        int center = width / 2;
+        int wideLeft = center - 112;
+        int halfGap = 4;
         AutoresponseConfig cfg = AutoresponseClient.config();
 
-        delayButton = addRenderableWidget(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
+        delayButton = addScrollButton(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(!x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
                     x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top, 224, 20).build());
+        }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
 
-        aiButton = addRenderableWidget(Button.builder(label("Lokale KI", cfg.aiEnabled()), b -> {
+        aiButton = addScrollButton(Button.builder(label("Lokale KI", cfg.aiEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), !x.aiEnabled(),
                     x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top + 24, 224, 20).build());
+        }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
 
-        allMessagesButton = addRenderableWidget(Button.builder(label("Auf jede Nachricht reagieren", cfg.respondToEveryMessage()), b -> {
+        allMessagesButton = addScrollButton(Button.builder(label("Auf jede Nachricht reagieren", cfg.respondToEveryMessage()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
                     !x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top + 48, 224, 20).build());
+        }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
 
-        reconnectButton = addRenderableWidget(Button.builder(label("Wiederverbinden", cfg.reconnectEnabled()), b -> {
+        reconnectButton = addScrollButton(Button.builder(label("Wiederverbinden", cfg.reconnectEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
                     x.respondToEveryMessage(), !x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top + 72, 224, 20).build());
+        }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
 
-        addRenderableWidget(Button.builder(Component.literal("Minimum −100 ms"), b -> adjust(-100, true))
-                .bounds(c - 112, top + 100, 108, 20).build());
-        minValue = addRenderableWidget(Button.builder(Component.literal(cfg.minimumDelayMillis() + " ms"), b -> {})
-                .bounds(c + 4, top + 100, 108, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Maximum −100 ms"), b -> adjust(-100, false))
-                .bounds(c - 112, top + 124, 108, 20).build());
-        maxValue = addRenderableWidget(Button.builder(Component.literal(cfg.maximumDelayMillis() + " ms"), b -> {})
-                .bounds(c + 4, top + 124, 108, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Minimum +100 ms"), b -> adjust(100, true))
-                .bounds(c - 112, top + 148, 108, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Maximum +100 ms"), b -> adjust(100, false))
-                .bounds(c + 4, top + 148, 108, 20).build());
+        addScrollButton(Button.builder(Component.literal("Minimum −100 ms"), b -> adjust(-100, true))
+                .bounds(wideLeft, 0, 108, BUTTON_HEIGHT).build());
+        minValue = addScrollButton(Button.builder(Component.literal(cfg.minimumDelayMillis() + " ms"), b -> {})
+                .bounds(center + halfGap, 0, 108, BUTTON_HEIGHT).build());
+        addScrollButton(Button.builder(Component.literal("Maximum −100 ms"), b -> adjust(-100, false))
+                .bounds(wideLeft, 0, 108, BUTTON_HEIGHT).build());
+        maxValue = addScrollButton(Button.builder(Component.literal(cfg.maximumDelayMillis() + " ms"), b -> {})
+                .bounds(center + halfGap, 0, 108, BUTTON_HEIGHT).build());
+        addScrollButton(Button.builder(Component.literal("Minimum +100 ms"), b -> adjust(100, true))
+                .bounds(wideLeft, 0, 108, BUTTON_HEIGHT).build());
+        addScrollButton(Button.builder(Component.literal("Maximum +100 ms"), b -> adjust(100, false))
+                .bounds(center + halfGap, 0, 108, BUTTON_HEIGHT).build());
 
-        testAiButton = addRenderableWidget(Button.builder(Component.literal("KI-Verbindung testen"), b -> testAi())
-                .bounds(c - 112, top + 176, 224, 20).build());
-        profilesButton = addRenderableWidget(Button.builder(profileQueueText(), b -> {
+        testAiButton = addScrollButton(Button.builder(Component.literal("KI-Verbindung testen"), b -> testAi())
+                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        profilesButton = addScrollButton(Button.builder(profileQueueText(), b -> {
             AutoresponseClient.clearPlayerProfiles();
-            refresh();
-        }).bounds(c - 112, top + 200, 224, 20).build());
-        statusButton = addRenderableWidget(Button.builder(statusText(), b -> {})
-                .bounds(c - 112, top + 224, 224, 20).build());
-        startButton = addRenderableWidget(Button.builder(startText(), b -> {
+            refreshStatus();
+        }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        statusButton = addScrollButton(Button.builder(statusText(), b -> {})
+                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        startButton = addScrollButton(Button.builder(startText(), b -> {
             if (AutoresponseClient.assistantRunning()) {
                 AutoresponseClient.stopAssistant();
             } else if (!AutoresponseClient.startAssistant()) {
                 startButton.setMessage(Component.literal("Zuerst Server verbinden"));
             }
             refreshStatus();
-        }).bounds(c - 112, top + 248, 224, 20).build());
-        pollStatsButton = addRenderableWidget(Button.builder(pollStatsText(), b -> {})
-                .bounds(c - 112, top + 272, 224, 20).build());
-        pollTimeButton = addRenderableWidget(Button.builder(pollTimeText(), b -> {})
-                .bounds(c - 112, top + 296, 224, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
-                .bounds(c - 112, top + 320, 224, 20).build());
+        }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        pollStatsButton = addScrollButton(Button.builder(pollStatsText(), b -> {})
+                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        pollTimeButton = addScrollButton(Button.builder(pollTimeText(), b -> {})
+                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        addScrollButton(Button.builder(Component.literal("Schließen"), b -> onClose())
+                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+        updateScrollLayout();
         lastStatusRefresh = System.currentTimeMillis();
+    }
+
+    private Button addScrollButton(Button button) {
+        scrollButtons.add(button);
+        return addRenderableWidget(button);
+    }
+
+    private void updateScrollLayout() {
+        int viewportHeight = Math.max(0, height - VIEW_TOP - VIEW_BOTTOM_MARGIN);
+        int contentHeight = scrollButtons.size() * ROW_STEP - (ROW_STEP - BUTTON_HEIGHT);
+        maxScroll = Math.max(0, contentHeight - viewportHeight);
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+
+        for (int i = 0; i < scrollButtons.size(); i++) {
+            Button button = scrollButtons.get(i);
+            int y = VIEW_TOP + i * ROW_STEP - scrollOffset;
+            button.setY(y);
+            boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= height - VIEW_BOTTOM_MARGIN;
+            button.visible = fullyVisible;
+            button.active = fullyVisible;
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (mouseX >= 0 && mouseX <= width && mouseY >= VIEW_TOP && mouseY <= height - VIEW_BOTTOM_MARGIN
+                && maxScroll > 0 && verticalAmount != 0) {
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(verticalAmount) * ROW_STEP * 2));
+            updateScrollLayout();
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    @Override
+    public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        if (maxScroll > 0) {
+            int trackX = width - 12;
+            int trackTop = VIEW_TOP;
+            int trackBottom = height - VIEW_BOTTOM_MARGIN;
+            int trackHeight = Math.max(1, trackBottom - trackTop);
+            int thumbHeight = Math.max(18, trackHeight * trackHeight / (trackHeight + maxScroll));
+            int thumbY = trackTop + (trackHeight - thumbHeight) * scrollOffset / maxScroll;
+            graphics.fill(trackX, trackTop, trackX + 3, trackBottom, 0x80404040);
+            graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbHeight, 0xFFE0E0E0);
+        }
     }
 
     @Override
@@ -103,7 +167,7 @@ public final class AutoresponseScreen extends Screen {
         testAiButton.active = false;
         AutoresponseClient.testAiConnection().whenComplete((reply, error) -> Minecraft.getInstance().execute(() -> {
             if (testAiButton == null) return;
-            testAiButton.active = true;
+            testAiButton.active = testAiButton.visible;
             testAiButton.setMessage(Component.literal(error == null
                     ? "KI erreichbar: " + reply
                     : "KI nicht erreichbar (Konsole prüfen)"));
@@ -192,5 +256,14 @@ public final class AutoresponseScreen extends Screen {
         return Component.literal(name + ": " + (enabled ? "AN" : "AUS"));
     }
 
-    @Override public void onClose() { Minecraft.getInstance().gui.setScreen(parent); }
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        super.resize(minecraft, width, height);
+        updateScrollLayout();
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().gui.setScreen(parent);
+    }
 }
