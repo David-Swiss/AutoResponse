@@ -33,9 +33,8 @@ public final class ChatAssistant {
         if (client.player == null || client.getConnection() == null
                 || sender.equalsIgnoreCase(client.player.getName().getString())) return;
 
-        String profile = memory.observe(sender, clean);
         AutoresponseConfig config = AutoresponseClient.config();
-        if (!config.aiEnabled()) return;
+        if (config == null || !config.aiEnabled()) return;
 
         boolean duelActive = AutoresponseClient.duelManager() != null
                 && AutoresponseClient.duelManager().isActive();
@@ -44,6 +43,7 @@ public final class ChatAssistant {
         boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
         if (!duelActive && !config.respondToEveryMessage() && !mentioned) return;
 
+        String profile = memory.observe(sender, clean);
         long now = System.currentTimeMillis();
         String normalizedSender = sender.toLowerCase(Locale.ROOT);
         String duplicateKey = normalizedSender + ":" + lower;
@@ -57,13 +57,16 @@ public final class ChatAssistant {
 
         globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
         playerCooldowns.put(normalizedSender, now);
+        long responseSession = AutoresponseClient.sessionEpoch();
 
         AutoresponseClient.ensureOllamaReady().thenCompose(ignored ->
                 ai.generate(config.aiEndpoint(), config.aiModel(), sender,
                         duelActive ? profile + ", context=active sword chat duel; keep it playful and sportsmanlike" : profile,
                         clean))
                 .thenAccept(reply -> {
-                    if (reply != null && !reply.isBlank() && Minecraft.getInstance().getConnection() != null) {
+                    if (reply != null && !reply.isBlank()
+                            && AutoresponseClient.sessionEpoch() == responseSession
+                            && Minecraft.getInstance().getConnection() != null) {
                         AutoresponseClient.queueChatMessage(reply);
                     }
                 })

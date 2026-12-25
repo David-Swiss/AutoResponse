@@ -34,22 +34,31 @@ public final class OllamaManager {
     private volatile String status = "Ollama wird vorbereitet";
     private volatile Process process;
     private CompletableFuture<Void> startup;
+    private String startupKey;
 
     public synchronized CompletableFuture<Void> ensureReady(String endpoint, String model) {
-        if (startup != null) return startup;
-        startup = CompletableFuture.runAsync(() -> prepare(endpoint, model), worker)
-                .whenComplete((ignored, error) -> {
-                    if (error != null) {
-                        status = "Ollama nicht bereit: " + rootMessage(error);
-                        AutoresponseClient.LOGGER.warning(status);
-                    }
-                });
-        return startup;
+        String key = String.valueOf(endpoint) + "\u0000" + String.valueOf(model);
+        if (startup != null && key.equals(startupKey)) {
+            if (!startup.isCompletedExceptionally() && !startup.isCancelled()) return startup;
+            startup = null;
+        }
+        startupKey = key;
+        status = "Ollama wird vorbereitet";
+        CompletableFuture<Void> attempt = CompletableFuture.runAsync(() -> prepare(endpoint, model), worker);
+        startup = attempt;
+        attempt.whenComplete((ignored, error) -> {
+            if (error != null) {
+                status = "Ollama nicht bereit: " + rootMessage(error);
+                AutoresponseClient.LOGGER.warning(status);
+                synchronized (OllamaManager.this) {
+                    if (startup == attempt) startup = null;
+                }
+            }
+        });
+        return attempt;
     }
 
-    public String status() {
-        return status;
-    }
+    public String status() { return status; }
 
     private void prepare(String chatEndpoint, String model) {
         URI chatUri = validateLocalEndpoint(chatEndpoint);
@@ -117,11 +126,12 @@ public final class OllamaManager {
             HttpRequest request = HttpRequest.newBuilder(tagsUri).timeout(Duration.ofSeconds(5)).GET().build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() != 200) return false;
-            var models = com.google.gson.JsonParser.parseString(response.body()).getAsJsonObject()
-                    .getAsJsonArray("models");
+            var models = com.google.gson.JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonArray("models");
             if (models == null) return false;
             for (var item : models) {
-                String name = item.getAsJsonObject().get("name").getAsString();
+                var nameElement = item.getAsJsonObject().get("name");
+                if (nameElement == null || nameElement.isJsonNull()) continue;
+                String name = nameElement.getAsString();
                 if (name.equals(model) || name.equals(model + ":latest")) return true;
             }
             return false;

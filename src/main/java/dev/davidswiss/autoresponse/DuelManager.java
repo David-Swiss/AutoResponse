@@ -2,34 +2,36 @@ package dev.davidswiss.autoresponse;
 
 import net.minecraft.client.Minecraft;
 
-import java.util.Locale;
-
 /**
  * Chat-only duel state machine. It never controls movement, attacks, or other
- * gameplay actions. Re-queueing is sent once, and only after an explicit
- * server message confirms that the player is back in a lobby.
+ * gameplay actions. A single requeue is sent only after an explicit lobby
+ * confirmation; ambiguous messages never trigger a queue command.
  */
 public final class DuelManager {
     private static final long QUEUE_DELAY_MS = 1_500L;
+    private static final long QUEUE_CONFIRMATION_TIMEOUT_MS = 15_000L;
+    private static final long PENDING_REQUEUE_TIMEOUT_MS = 10 * 60_000L;
 
     private boolean active;
     private boolean pendingRequeue;
     private boolean lobbyConfirmed;
     private boolean waitingQueueConfirmation;
     private long queueAt;
+    private long pendingSince;
+    private long queueConfirmationDeadline;
     private String status = "Warte auf Duell";
 
     public synchronized void onServerMessage(String rawMessage) {
-        if (rawMessage == null || rawMessage.isBlank()) return;
-        String message = rawMessage.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        DuelMessageClassifier.Event event = DuelMessageClassifier.classify(rawMessage);
+        if (event == DuelMessageClassifier.Event.NONE) return;
 
-        if (isQueueConfirmation(message) && waitingQueueConfirmation) {
+        if (event == DuelMessageClassifier.Event.QUEUE_CONFIRMATION && waitingQueueConfirmation) {
             waitingQueueConfirmation = false;
             status = "Warteschlange bestätigt";
             return;
         }
 
-        if (isDuelStart(message)) {
+        if (event == DuelMessageClassifier.Event.DUEL_START) {
             active = true;
             pendingRequeue = false;
             lobbyConfirmed = false;
@@ -39,30 +41,39 @@ public final class DuelManager {
             return;
         }
 
-        if (active && isDuelEnd(message)) {
+        if (active && event == DuelMessageClassifier.Event.DUEL_END) {
             active = false;
             pendingRequeue = true;
-            lobbyConfirmed = isLobbyConfirmation(message);
-            queueAt = System.currentTimeMillis() + QUEUE_DELAY_MS;
+            lobbyConfirmed = DuelMessageClassifier.isLobbyConfirmation(rawMessage);
+            pendingSince = System.currentTimeMillis();
+            queueAt = pendingSince + QUEUE_DELAY_MS;
             waitingQueueConfirmation = false;
             status = lobbyConfirmed ? "Ergebnis erkannt · Requeue wartet" : "Ergebnis erkannt · warte auf Lobby";
-            AutoresponseClient.LOGGER.info("Duellende erkannt; warte auf Server-Lobbybestätigung.");
+            AutoresponseClient.LOGGER.info("Duellende erkannt; warte auf eindeutige Server-Lobbybestätigung.");
             return;
         }
 
-        if (pendingRequeue && isLobbyConfirmation(message)) {
+        if (pendingRequeue && event == DuelMessageClassifier.Event.LOBBY) {
             lobbyConfirmed = true;
-            queueAt = Math.max(queueAt, System.currentTimeMillis() + 750L);
+            queueAt = System.currentTimeMillis() + QUEUE_DELAY_MS;
             status = "Lobby bestätigt · Requeue vorbereitet";
         }
     }
 
     public synchronized void onDisconnect() {
-        if (active || pendingRequeue || waitingQueueConfirmation) {
+        if (waitingQueueConfirmation) {
+            active = false;
+            pendingRequeue = false;
+            lobbyConfirmed = false;
+            waitingQueueConfirmation = false;
+            status = "Getrennt nach Queue · kein automatischer Doppelversuch";
+            return;
+        }
+        if (active || pendingRequeue) {
             active = false;
             pendingRequeue = true;
             lobbyConfirmed = false;
-            waitingQueueConfirmation = false;
+            pendingSince = System.currentTimeMillis();
             status = "Getrennt · warte auf Reconnect und Lobby";
         } else {
             active = false;
@@ -80,15 +91,26 @@ public final class DuelManager {
     }
 
     public synchronized void tick(Minecraft client) {
+        long now = System.currentTimeMillis();
+        if (pendingRequeue && now - pendingSince > PENDING_REQUEUE_TIMEOUT_MS) {
+            pendingRequeue = false;
+            lobbyConfirmed = false;
+            status = "Requeue abgelaufen · warte auf neues Duell";
+        }
+        if (waitingQueueConfirmation && now > queueConfirmationDeadline) {
+            waitingQueueConfirmation = false;
+            status = "Queue gesendet · keine Bestätigung erhalten";
+        }
         if (!pendingRequeue || !lobbyConfirmed || waitingQueueConfirmation
-                || client.getConnection() == null || System.currentTimeMillis() < queueAt) return;
+                || client.getConnection() == null || now < queueAt) return;
 
         try {
             client.getConnection().sendCommand("queue sword");
             pendingRequeue = false;
             lobbyConfirmed = false;
             waitingQueueConfirmation = true;
-            status = " /queue sword gesendet · warte auf Bestätigung";
+            queueConfirmationDeadline = now + QUEUE_CONFIRMATION_TIMEOUT_MS;
+            status = "/queue sword gesendet · warte auf Bestätigung";
             AutoresponseClient.LOGGER.info("Einmalig /queue sword gesendet.");
         } catch (RuntimeException exception) {
             pendingRequeue = false;
@@ -98,45 +120,6 @@ public final class DuelManager {
         }
     }
 
-    public synchronized boolean isActive() {
-        return active;
-    }
-
-    public synchronized String status() {
-        return status;
-    }
-
-    private static boolean isDuelStart(String text) {
-        return containsAny(text,
-                "duel started", "the duel has started", "duel begins", "duel has begun",
-                "match started", "the match has started", "match begins", "fight started",
-                "the fight has begun", "starting duel", "starting the duel", "opponent:");
-    }
-
-    private static boolean isDuelEnd(String text) {
-        return containsAny(text,
-                "you won", "you win", "victory", "you lost", "you lose", "defeat",
-                "forfeit", "forfeited", "duel ended", "the duel has ended",
-                "match ended", "the match has ended", "game over", "has won the duel",
-                "has defeated you", "you have been defeated", "round complete");
-    }
-
-    private static boolean isLobbyConfirmation(String text) {
-        return containsAny(text,
-                "back to lobby", "back in the lobby", "returned to lobby",
-                "returning to lobby", "return to the lobby", "you are now in the lobby",
-                "sent to the lobby", "lobby", "waiting for next duel", "waiting in queue");
-    }
-
-    private static boolean isQueueConfirmation(String text) {
-        return containsAny(text,
-                "joined the queue", "added to the queue", "you are now queued",
-                "queue position", "searching for a match", "searching for opponent",
-                "queued for sword", "sword queue");
-    }
-
-    private static boolean containsAny(String text, String... needles) {
-        for (String needle : needles) if (text.contains(needle)) return true;
-        return false;
-    }
+    public synchronized boolean isActive() { return active; }
+    public synchronized String status() { return status; }
 }

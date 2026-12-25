@@ -9,6 +9,7 @@ public final class AutoresponseScreen extends Screen {
     private final Screen parent;
     private Button delayButton, aiButton, allMessagesButton, reconnectButton;
     private Button minValue, maxValue, testAiButton, profilesButton, statusButton;
+    private long lastStatusRefresh;
 
     public AutoresponseScreen(Screen parent) {
         super(Component.literal("Autoresponse"));
@@ -18,7 +19,7 @@ public final class AutoresponseScreen extends Screen {
     @Override
     protected void init() {
         int c = width / 2;
-        int top = Math.max(8, height / 2 - 140);
+        int top = Math.max(8, Math.min(height - 280, height / 2 - 140));
         AutoresponseConfig cfg = AutoresponseClient.config();
 
         delayButton = addRenderableWidget(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
@@ -64,14 +65,25 @@ public final class AutoresponseScreen extends Screen {
 
         testAiButton = addRenderableWidget(Button.builder(Component.literal("KI-Verbindung testen"), b -> testAi())
                 .bounds(c - 112, top + 176, 224, 20).build());
-        profilesButton = addRenderableWidget(Button.builder(Component.literal("Spielerprofile löschen"), b -> {
+        profilesButton = addRenderableWidget(Button.builder(profileQueueText(), b -> {
             AutoresponseClient.clearPlayerProfiles();
             refresh();
         }).bounds(c - 112, top + 200, 224, 20).build());
-        statusButton = addRenderableWidget(Button.builder(duelStatusText(), b -> {})
+        statusButton = addRenderableWidget(Button.builder(statusText(), b -> {})
                 .bounds(c - 112, top + 224, 224, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
                 .bounds(c - 112, top + 248, 224, 20).build());
+        lastStatusRefresh = System.currentTimeMillis();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        long now = System.currentTimeMillis();
+        if (now - lastStatusRefresh >= 1_000L) {
+            refreshStatus();
+            lastStatusRefresh = now;
+        }
     }
 
     private void testAi() {
@@ -113,12 +125,34 @@ public final class AutoresponseScreen extends Screen {
         reconnectButton.setMessage(label("Wiederverbinden", x.reconnectEnabled()));
         minValue.setMessage(Component.literal(x.minimumDelayMillis() + " ms"));
         maxValue.setMessage(Component.literal(x.maximumDelayMillis() + " ms"));
-        statusButton.setMessage(duelStatusText());
+        refreshStatus();
     }
 
-    private static Component duelStatusText() {
+    private void refreshStatus() {
+        if (statusButton != null) statusButton.setMessage(statusText());
+        if (profilesButton != null) profilesButton.setMessage(profileQueueText());
+    }
+
+    private static Component statusText() {
+        String ai = AutoresponseClient.ollamaStatus();
+        if (ai.startsWith("Ollama bereit")) ai = "bereit";
+        else if (ai.contains("Modell")) ai = "Modell lädt";
+        else if (ai.contains("gestartet") || ai.contains("vorbereitet")) ai = "startet";
+        else if (ai.contains("nicht bereit")) ai = "Fehler";
+        else ai = "wartet";
         DuelManager manager = AutoresponseClient.duelManager();
-        return Component.literal("Duell: " + (manager == null ? "nicht initialisiert" : manager.status()));
+        String duel = manager == null ? "nicht bereit" : manager.status();
+        return Component.literal("KI: " + ai + " · " + compact(duel, 25));
+    }
+
+    private static Component profileQueueText() {
+        return Component.literal("Profile: " + AutoresponseClient.playerProfileCount()
+                + " · Queue: " + AutoresponseClient.pendingChatCount() + " · Löschen");
+    }
+
+    private static String compact(String value, int max) {
+        if (value == null) return "";
+        return value.length() <= max ? value : value.substring(0, max - 1) + "…";
     }
 
     private static Component label(String name, boolean enabled) {

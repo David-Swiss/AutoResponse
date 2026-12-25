@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 
 /** Serializes outgoing assistant messages and applies a configurable, varied delay. */
 public final class ChatDelayQueue {
+    private static final int MAX_PENDING_MESSAGES = 8;
     private final Queue<ScheduledMessage> messages = new ArrayDeque<>();
     private final SplittableRandom random = new SplittableRandom();
     private long minimumDelayMillis;
@@ -28,8 +29,10 @@ public final class ChatDelayQueue {
 
     public synchronized boolean enqueue(String message, long nowMillis) {
         Objects.requireNonNull(message, "message");
-        String normalized = message.strip();
-        if (normalized.isEmpty() || normalized.length() > 256) return false;
+        String normalized = message.replaceAll("[\\r\\n\\t]+", " ").strip();
+        if (normalized.isEmpty() || normalized.length() > 240 || normalized.startsWith("/")
+                || normalized.chars().anyMatch(Character::isISOControl)
+                || messages.size() >= MAX_PENDING_MESSAGES) return false;
 
         long baseDelay = minimumDelayMillis == maximumDelayMillis
                 ? minimumDelayMillis
@@ -52,9 +55,7 @@ public final class ChatDelayQueue {
         return true;
     }
 
-    public synchronized int pendingCount() {
-        return messages.size();
-    }
+    public synchronized int pendingCount() { return messages.size(); }
 
     public synchronized void clear() {
         messages.clear();
