@@ -22,7 +22,6 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static LocalAiClient aiClient;
     private static ChatAssistant chatAssistant;
     private static ReconnectManager reconnectManager;
-    private static DuelQueueManager duelQueueManager;
 
     @Override
     public void onInitializeClient() {
@@ -36,13 +35,11 @@ public final class AutoresponseClient implements ClientModInitializer {
             aiClient = new LocalAiClient();
             chatAssistant = new ChatAssistant(memoryStore, aiClient);
             reconnectManager = new ReconnectManager();
-            duelQueueManager = new DuelQueueManager();
             AutoresponseKeybinds.register();
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null) {
                     String text = message.getString();
                     chatAssistant.onPlayerMessage(sender.name(), text);
-                    duelQueueManager.onServerMessage(text);
                 }
             });
             ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reconnectManager.onDisconnect(client));
@@ -62,7 +59,6 @@ public final class AutoresponseClient implements ClientModInitializer {
         }
         reconnectManager.rememberServer(client);
         reconnectManager.tick(client, config.reconnectEnabled());
-        duelQueueManager.tick(client);
     }
 
     public static boolean queueChatMessage(String message) {
