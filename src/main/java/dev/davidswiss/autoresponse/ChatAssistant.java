@@ -54,7 +54,9 @@ public final class ChatAssistant {
         globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
         playerCooldowns.put(sender.toLowerCase(Locale.ROOT), now);
 
-        ai.generate(config.aiEndpoint(), config.aiModel(), sender, profile, clean)
+        AutoresponseClient.ollamaStatus();
+        AutoresponseClient.ensureOllamaReady().thenCompose(ignored ->
+                ai.generate(config.aiEndpoint(), config.aiModel(), sender, profile, clean))
                 .thenAccept(reply -> {
                     if (reply != null && !reply.isBlank() && Minecraft.getInstance().getConnection() != null) {
                         AutoresponseClient.queueChatMessage(reply);
