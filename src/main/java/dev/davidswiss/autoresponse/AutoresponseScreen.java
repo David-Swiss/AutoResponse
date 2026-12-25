@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 public final class AutoresponseScreen extends Screen {
     private final Screen parent;
     private Button delayButton, aiButton, allMessagesButton, reconnectButton;
-    private Button minValue, maxValue, testAiButton, profilesButton, statusButton;
+    private Button minValue, maxValue, testAiButton, profilesButton, statusButton, pollButton, pollStatsButton;
     private long lastStatusRefresh;
 
     public AutoresponseScreen(Screen parent) {
@@ -19,7 +19,7 @@ public final class AutoresponseScreen extends Screen {
     @Override
     protected void init() {
         int c = width / 2;
-        int top = Math.max(8, Math.min(height - 280, height / 2 - 140));
+        int top = Math.max(8, Math.min(height - 304, height / 2 - 152));
         AutoresponseConfig cfg = AutoresponseClient.config();
 
         delayButton = addRenderableWidget(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
@@ -71,8 +71,19 @@ public final class AutoresponseScreen extends Screen {
         }).bounds(c - 112, top + 200, 224, 20).build());
         statusButton = addRenderableWidget(Button.builder(statusText(), b -> {})
                 .bounds(c - 112, top + 224, 224, 20).build());
+        pollButton = addRenderableWidget(Button.builder(Component.literal("Umfrage vorbereiten"), b -> {
+            String draft = AutoresponseClient.pollManager().prepareDefaultPoll();
+            if (draft.startsWith("Poll-Cooldown")) {
+                pollButton.setMessage(Component.literal(draft));
+            } else {
+                AutoresponseClient.openChatDraft(draft);
+                refreshStatus();
+            }
+        }).bounds(c - 112, top + 248, 224, 20).build());
+        pollStatsButton = addRenderableWidget(Button.builder(pollStatsText(), b -> {})
+                .bounds(c - 112, top + 272, 224, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
-                .bounds(c - 112, top + 248, 224, 20).build());
+                .bounds(c - 112, top + 296, 224, 20).build());
         lastStatusRefresh = System.currentTimeMillis();
     }
 
@@ -131,6 +142,7 @@ public final class AutoresponseScreen extends Screen {
     private void refreshStatus() {
         if (statusButton != null) statusButton.setMessage(statusText());
         if (profilesButton != null) profilesButton.setMessage(profileQueueText());
+        if (pollStatsButton != null) pollStatsButton.setMessage(pollStatsText());
     }
 
     private static Component statusText() {
@@ -143,6 +155,12 @@ public final class AutoresponseScreen extends Screen {
         DuelManager manager = AutoresponseClient.duelManager();
         String duel = manager == null ? "nicht bereit" : manager.status();
         return Component.literal("KI: " + ai + " · " + compact(duel, 25));
+    }
+
+    private static Component pollStatsText() {
+        PollManager manager = AutoresponseClient.pollManager();
+        String stats = manager == null ? "Keine Umfrage" : manager.statistics();
+        return Component.literal(compact(stats, 36));
     }
 
     private static Component profileQueueText() {
