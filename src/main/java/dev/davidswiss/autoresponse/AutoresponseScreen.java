@@ -117,8 +117,7 @@ public final class AutoresponseScreen extends Screen {
     }
 
     private static Component statusText() {
-        return Component.literal("Profile: " + AutoresponseClient.playerProfileCount()
-                + " | Warteschlange: " + AutoresponseClient.chatDelayQueue().pendingCount());
+        return Component.literal("KI: " + AutoresponseClient.ollamaStatus());
     }
 
     private static Component label(String name, boolean enabled) {
