@@ -22,6 +22,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static LocalAiClient aiClient;
     private static ChatAssistant chatAssistant;
     private static ReconnectManager reconnectManager;
+    private static OllamaManager ollamaManager;
 
     @Override
     public void onInitializeClient() {
@@ -35,6 +36,7 @@ public final class AutoresponseClient implements ClientModInitializer {
             aiClient = new LocalAiClient();
             chatAssistant = new ChatAssistant(memoryStore, aiClient);
             reconnectManager = new ReconnectManager();
+            ollamaManager = new OllamaManager();
             AutoresponseKeybinds.register();
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null) {
@@ -48,6 +50,7 @@ public final class AutoresponseClient implements ClientModInitializer {
             });
             ClientTickEvents.END_CLIENT_TICK.register(AutoresponseClient::tick);
             LOGGER.info("Autoresponse ready. Press O for settings.");
+            if (config.aiEnabled()) ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel());
         } catch (IOException exception) {
             LOGGER.log(Level.SEVERE, "Autoresponse configuration could not be loaded.", exception);
             throw new IllegalStateException(exception);
@@ -72,9 +75,12 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static ChatDelayQueue chatDelayQueue() { return chatDelayQueue; }
     public static int playerProfileCount() { return memoryStore == null ? 0 : memoryStore.playerCount(); }
     public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
+    public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }
+
     public static java.util.concurrent.CompletableFuture<String> testAiConnection() {
-        if (aiClient == null || config == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("KI nicht initialisiert"));
-        return aiClient.generate(config.aiEndpoint(), config.aiModel(), "Test", "neutral", "Reply with the single word OK.");
+        if (aiClient == null || config == null || ollamaManager == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("KI nicht initialisiert"));
+        return ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel())
+                .thenCompose(ignored -> aiClient.generate(config.aiEndpoint(), config.aiModel(), "Test", "neutral", "Reply with the single word OK."));
     }
 
     public static void updateConfig(AutoresponseConfig updated) {
