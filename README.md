@@ -15,9 +15,12 @@ Client-side Fabric mod for Minecraft Java 26.4.1 (Java 25).
 - Mehrdeutige Meldungen wie eine allgemeine Erwähnung von „lobby“, „victory“ oder „opponent“ lösen keine Duell-/Requeue-Aktion aus.
 - Nach einem Disconnect wird ein ausstehender Requeue zurückgehalten, bis Reconnect und Lobbybestätigung erfolgt sind; ein veralteter Vorgang läuft nach zehn Minuten ab.
 - KI-Antworten über Ollama; standardmäßig aktiviert. Ollama wird erkannt bzw. gestartet und das konfigurierte Modell bei Bedarf geladen.
-- KI-Antworten werden nach einer einstellbaren Schreibverzögerung automatisch in den Minecraft-Chat gesendet.
-- Die KI nutzt einen begrenzten Gesprächsverlauf pro Spieler, antwortet kontextbezogen und stellt passende Rückfragen, wenn es natürlich passt.
-- Nach jeweils acht KI-Antworten fragt sie gelegentlich nach Feedback: `helpful`, `not helpful` oder `improve: ...`. Die aggregierten Zahlen werden lokal gespeichert und im GUI angezeigt; normale Chatnachrichten werden nicht als Feedback gezählt.
+- Das GUI bietet **KI STARTEN / KI STOPPEN**. START aktiviert die lokale KI und sendet automatisch `Hello! How are you?` in den Serverchat.
+- Solange START aktiv ist, antwortet die KI automatisch auf eingehende Spielernachrichten, berücksichtigt einen begrenzten Gesprächsverlauf pro Spieler und stellt passende Rückfragen.
+- Antworten werden nach der einstellbaren Schreibverzögerung automatisch gesendet. STOP leert die Warteschlange und beendet laufende Umfragen.
+- Nach jeweils fünf KI-Antworten startet eine öffentliche Chat-Umfrage: `Was I helpful? Yes or No?`. Spieler antworten direkt im Chat mit `Yes` oder `No`.
+- Jede Person kann pro Umfrage einmal abstimmen. Umfragen laufen 60 Sekunden; zwischen zwei Umfragen liegen mindestens fünf Minuten.
+- Ja-/Nein-Stimmen, Prozentanteile und Zeitpunkt der letzten Antwort werden im GUI angezeigt. Jede Stimme wird mit Spielername, Antwort und lokalem Zeitstempel in `config/autoresponse-feedback-votes.csv` protokolliert; Summen stehen in `config/autoresponse-feedback.properties`.
 - Fehlgeschlagene Ollama-Starts können erneut versucht werden; Modell-/Endpunktänderungen lösen eine neue Prüfung aus.
 - KI-Antworten aus einer alten Serversitzung werden nach Serverwechsel verworfen.
 - Lokale Profile für bis zu 200 Spieler mit Interaktionsanzahl und grobem Kommunikationsstil; keine vollständigen Chatverläufe.
