@@ -26,7 +26,7 @@ final class DuelMessageClassifier {
             "returning to the lobby", "you are now in the lobby",
             "you have been sent to the lobby", "sent you to the lobby",
             "teleported to the lobby", "you have returned to the lobby",
-            "waiting in the lobby", "sending you back to the lobby",
+            "sending you back to the lobby",
             "you are being sent back to the lobby"
     };
     private static final String[] QUEUE = {
