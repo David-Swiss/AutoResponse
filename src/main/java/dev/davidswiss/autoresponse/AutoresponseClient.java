@@ -47,12 +47,6 @@ public final class AutoresponseClient implements ClientModInitializer {
 
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null && sender.name() != null) {
-                    if (Minecraft.getInstance().player != null
-                            && sender.name().equalsIgnoreCase(Minecraft.getInstance().player.getName().getString())) {
-                        pollManager.onOwnMessage(message.getString());
-                    } else {
-                        pollManager.onPlayerMessage(sender.name(), message.getString());
-                    }
                     chatAssistant.onPlayerMessage(sender.name(), message.getString());
                 } else {
                     duelManager.onServerMessage(message.getString());
