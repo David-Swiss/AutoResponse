@@ -152,8 +152,9 @@ public final class AutoresponseScreen extends Screen {
 
     private static Component pollStatsText() {
         PollManager manager = AutoresponseClient.pollManager();
-        String stats = manager == null ? "Keine Umfrage" : manager.statistics();
-        return Component.literal(compact(stats, 36));
+        if (manager == null) return Component.literal("Feedback: nicht bereit");
+        return Component.literal("Feedback +" + manager.helpfulCount() + " / -" + manager.notHelpfulCount()
+                + " · Ideen " + manager.suggestionCount());
     }
 
     private static Component profileQueueText() {
