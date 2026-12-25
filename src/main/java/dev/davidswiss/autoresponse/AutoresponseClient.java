@@ -42,7 +42,10 @@ public final class AutoresponseClient implements ClientModInitializer {
                     chatAssistant.onPlayerMessage(sender.name(), text);
                 }
             });
-            ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reconnectManager.onDisconnect(client));
+            ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+                chatDelayQueue.clear();
+                reconnectManager.onDisconnect(client);
+            });
             ClientTickEvents.END_CLIENT_TICK.register(AutoresponseClient::tick);
             LOGGER.info("Autoresponse ready. Press O for settings.");
         } catch (IOException exception) {
