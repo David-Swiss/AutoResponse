@@ -136,7 +136,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static void openChatDraft(String message) {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null && client.getConnection() != null) {
-            client.gui.setScreen(new ChatScreen(message));
+            client.gui.setScreen(new ChatScreen(message, false));
         }
     }
 
