@@ -42,7 +42,7 @@ public final class ChatAssistant {
         if (feedback != null && feedback.recordFeedback(sender, clean)) return;
 
         AutoresponseConfig config = AutoresponseClient.config();
-        if (config == null || !config.aiEnabled()) return;
+        if (config == null || !config.aiEnabled() || !AutoresponseClient.assistantRunning()) return;
 
         boolean duelActive = AutoresponseClient.duelManager() != null
                 && AutoresponseClient.duelManager().isActive();
@@ -52,8 +52,11 @@ public final class ChatAssistant {
         long now = System.currentTimeMillis();
         boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
         boolean conversationActive = activeConversationsUntil.getOrDefault(normalizedSender, 0L) > now;
-        if (!duelActive && !config.respondToEveryMessage() && !mentioned && !conversationActive) return;
-        if (mentioned || conversationActive) activeConversationsUntil.put(normalizedSender, now + 90_000L);
+        if (!duelActive && !AutoresponseClient.assistantRunning()
+                && !config.respondToEveryMessage() && !mentioned && !conversationActive) return;
+        if (mentioned || conversationActive || AutoresponseClient.assistantRunning()) {
+            activeConversationsUntil.put(normalizedSender, now + 90_000L);
+        }
 
         String profile = memory.observe(sender, clean);
         String duplicateKey = normalizedSender + ":" + lower;
@@ -88,9 +91,10 @@ public final class ChatAssistant {
                         history.addLast("AI: " + reply);
                         while (history.size() > MAX_HISTORY_ITEMS) history.removeFirst();
                     }
+                    if (!AutoresponseClient.assistantRunning()) return;
                     AutoresponseClient.queueChatMessage(reply);
-                    if (feedback != null && feedback.shouldAskFeedback(sender)) {
-                        AutoresponseClient.queueChatMessage(feedback.feedbackPrompt(sender));
+                    if (feedback != null && feedback.onAiReply()) {
+                        AutoresponseClient.queueChatMessage(feedback.pollMessage());
                     }
                 })
                 .exceptionally(error -> {
