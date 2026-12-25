@@ -9,7 +9,10 @@ class PollManagerTest {
     @Test
     void countsOnlyExplicitVotesAndOneVotePerPlayer() {
         PollManager polls = new PollManager();
-        assertTrue(polls.prepareDefaultPoll().contains("vote 1"));
+        String draft = polls.prepareDefaultPoll();
+        assertTrue(draft.contains("vote 1"));
+        assertTrue(polls.statistics().contains("Entwurf bereit"));
+        polls.onOwnMessage(draft);
 
         polls.onPlayerMessage("Steve", "1");
         assertTrue(polls.statistics().contains("0 Stimmen"));
@@ -24,7 +27,9 @@ class PollManagerTest {
     @Test
     void pollCooldownPreventsRapidRestarts() {
         PollManager polls = new PollManager();
-        assertTrue(polls.prepareDefaultPoll().contains("What should we play next?"));
+        String draft = polls.prepareDefaultPoll();
+        assertTrue(draft.contains("What should we play next?"));
+        polls.onOwnMessage(draft);
         assertTrue(polls.prepareDefaultPoll().startsWith("Poll-Cooldown"));
         assertFalse(polls.statistics().isBlank());
     }
