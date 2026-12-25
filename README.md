@@ -9,7 +9,10 @@ Client-side Fabric mod for Minecraft Java 26.4.1 (Java 25).
 - Mindest- und Höchstverzögerung direkt im GUI einstellbar; Einstellungen werden gespeichert.
 - Eingehender Spielerchat wird erkannt und lokal ausgewertet.
 - Lokale Profile für bis zu 200 Spieler mit Interaktionsanzahl und grobem Kommunikationsstil; keine vollständigen Chatverläufe.
-- Optionale KI-Antworten über einen lokalen Ollama-kompatiblen `/api/chat`-Dienst.
+- KI-Antworten über Ollama; standardmäßig aktiviert.
+- Ollama wird beim Start der Mod automatisch erkannt und – falls installiert, aber nicht aktiv – gestartet.
+- Das Modell `qwen2.5:3b` wird automatisch heruntergeladen, wenn es lokal noch fehlt.
+- Der Status von Ollama und dem Modell wird im Einstellungs-GUI angezeigt.
 - Antworten sind Englisch, kurz und freundlich. Autoresponse gibt sich nicht als menschlicher Spieler aus.
 - Standardmäßig nur Antworten auf direkte Erwähnungen; alternativ alle Nachrichten mit Cooldowns und Duplikat-Schutz.
 - KI-Verbindung kann im GUI getestet werden.
@@ -21,12 +24,12 @@ Client-side Fabric mod for Minecraft Java 26.4.1 (Java 25).
 
 ## Lokale KI einrichten
 
-Die Mod enthält kein KI-Modell. Die KI ist standardmäßig deaktiviert und nutzt:
+Die Mod enthält weder das Ollama-Programm noch das KI-Modell. **Ollama muss einmalig separat installiert sein.** Danach startet Autoresponse den lokalen Ollama-Dienst automatisch, prüft das Modell und lädt `qwen2.5:3b` bei Bedarf herunter. Die KI ist standardmäßig aktiviert und nutzt:
 
 - Endpunkt: `http://127.0.0.1:11434/api/chat`
 - Modell: `qwen2.5:3b`
 
-Starte einen kompatiblen lokalen Ollama-Dienst und aktiviere anschließend `ki.aktiv=true` in `config/autoresponse.properties`. Im GUI lässt sich die Verbindung testen.
+Du musst Ollama nicht manuell starten und `ki.aktiv=true` nicht selbst setzen. Autoresponse übernimmt das beim Minecraft-Start. Im GUI lässt sich die Verbindung testen und der Vorbereitungsstatus ablesen. Wenn Ollama nicht installiert oder nicht im PATH bzw. an einem üblichen Installationsort liegt, zeigt die Mod eine entsprechende Fehlermeldung im Log. Der erste Modell-Download benötigt Internet und kann mehrere Minuten dauern.
 
 Standardmäßig antwortet die KI nur, wenn dein Minecraft-Spielername oder `Autoresponse` direkt erwähnt wird. Mit `ki.alle_nachrichten=true` reagiert sie auf alle eingehenden Spielernachrichten; Cooldowns und Duplikat-Schutz bleiben aktiv.
 
@@ -43,7 +46,7 @@ Die Funktion ist standardmäßig ausgeschaltet. Nach einem Disconnect wartet Aut
 ## Grenzen
 
 - Keine Kampf-, Duel- oder PvP-Warteschlangen-Automatisierung.
-- KI-Antworten benötigen einen separat laufenden lokalen KI-Dienst.
+- Ollama muss einmalig installiert sein; die Mod installiert keine ausführbaren Programme auf dem PC. Der Modell-Download erfolgt danach automatisch über den lokalen Ollama-Dienst.
 - Ein erfolgreicher CI-Build bestätigt die Kompilierung, ersetzt aber keinen vollständigen Ingame-Test auf jedem Server.
 
 ## Build
