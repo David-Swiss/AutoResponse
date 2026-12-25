@@ -2,13 +2,20 @@ package dev.davidswiss.autoresponse;
 
 import net.minecraft.client.Minecraft;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** Rate-limited, mention-aware chat assistant. */
 public final class ChatAssistant {
+    private static final long PLAYER_COOLDOWN_MS = 20_000L;
+    private static final long GLOBAL_COOLDOWN_MS = 6_000L;
+    private static final long DUPLICATE_WINDOW_MS = 30_000L;
+
     private final PlayerMemoryStore memory;
     private final LocalAiClient ai;
     private final Map<String, Long> playerCooldowns = new ConcurrentHashMap<>();
+    private final Map<String, Long> recentMessages = new ConcurrentHashMap<>();
     private volatile long globalCooldownUntil;
 
     public ChatAssistant(PlayerMemoryStore memory, LocalAiClient ai) {
@@ -17,31 +24,58 @@ public final class ChatAssistant {
     }
 
     public void onPlayerMessage(String sender, String message) {
-        if (sender == null || message == null || message.isBlank()) return;
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || sender.equalsIgnoreCase(client.player.getName().getString())) return;
+        if (sender == null || message == null) return;
+        String clean = message.strip();
+        if (clean.isEmpty() || clean.length() > 500 || clean.startsWith("/")) return;
 
-        String profile = memory.observe(sender, message);
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.getConnection() == null
+                || sender.equalsIgnoreCase(client.player.getName().getString())) return;
+
+        // Learn from incoming chat even when AI replies are disabled.
+        String profile = memory.observe(sender, clean);
         AutoresponseConfig config = AutoresponseClient.config();
         if (!config.aiEnabled()) return;
 
-        String lower = message.toLowerCase(java.util.Locale.ROOT);
-        String ownName = client.player.getName().getString().toLowerCase(java.util.Locale.ROOT);
-        boolean mentioned = lower.contains(ownName) || lower.contains("autoresponse");
+        String lower = clean.toLowerCase(Locale.ROOT);
+        String ownName = client.player.getName().getString().toLowerCase(Locale.ROOT);
+        boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
         if (!config.respondToEveryMessage() && !mentioned) return;
 
         long now = System.currentTimeMillis();
-        if (now < globalCooldownUntil || now - playerCooldowns.getOrDefault(sender, 0L) < 20_000L) return;
-        globalCooldownUntil = now + 6_000L;
-        playerCooldowns.put(sender, now);
+        String duplicateKey = sender.toLowerCase(Locale.ROOT) + ":" + lower;
+        Long previous = recentMessages.put(duplicateKey, now);
+        if (previous != null && now - previous < DUPLICATE_WINDOW_MS) return;
+        recentMessages.entrySet().removeIf(entry -> now - entry.getValue() > DUPLICATE_WINDOW_MS);
 
-        ai.generate(config.aiEndpoint(), config.aiModel(), sender, profile, message)
+        if (now < globalCooldownUntil
+                || now - playerCooldowns.getOrDefault(sender.toLowerCase(Locale.ROOT), 0L) < PLAYER_COOLDOWN_MS) return;
+
+        globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
+        playerCooldowns.put(sender.toLowerCase(Locale.ROOT), now);
+
+        ai.generate(config.aiEndpoint(), config.aiModel(), sender, profile, clean)
                 .thenAccept(reply -> {
-                    if (reply != null && !reply.isBlank()) AutoresponseClient.queueChatMessage(reply);
+                    if (reply != null && !reply.isBlank() && Minecraft.getInstance().getConnection() != null) {
+                        AutoresponseClient.queueChatMessage(reply);
+                    }
                 })
                 .exceptionally(error -> {
                     AutoresponseClient.LOGGER.warning("KI-Antwort fehlgeschlagen: " + error.getMessage());
                     return null;
                 });
+    }
+
+    private static boolean containsMention(String text, String term) {
+        if (term == null || term.isBlank()) return false;
+        int from = 0;
+        while ((from = text.indexOf(term, from)) >= 0) {
+            int end = from + term.length();
+            boolean left = from == 0 || !Character.isLetterOrDigit(text.charAt(from - 1)) && text.charAt(from - 1) != '_';
+            boolean right = end == text.length() || !Character.isLetterOrDigit(text.charAt(end)) && text.charAt(end) != '_';
+            if (left && right) return true;
+            from = end;
+        }
+        return false;
     }
 }
