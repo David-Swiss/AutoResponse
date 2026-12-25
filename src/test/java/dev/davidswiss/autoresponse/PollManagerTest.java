@@ -2,35 +2,37 @@ package dev.davidswiss.autoresponse;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class PollManagerTest {
     @Test
-    void countsOnlyExplicitVotesAndOneVotePerPlayer() {
+    void asksForFeedbackPeriodicallyAndCountsHelpfulAnswers() {
         PollManager polls = new PollManager();
-        String draft = polls.prepareDefaultPoll();
-        assertTrue(draft.contains("vote 1"));
-        assertTrue(polls.statistics().contains("Entwurf bereit"));
-        polls.onOwnMessage(draft);
-
-        polls.onPlayerMessage("Steve", "1");
-        assertTrue(polls.statistics().contains("0 Stimmen"));
-
-        polls.onPlayerMessage("Steve", "vote 2");
-        polls.onPlayerMessage("Steve", "vote 3");
-
-        assertTrue(polls.statistics().contains("1 Stimmen"));
-        assertTrue(polls.statistics().contains("3: FFA 1"));
+        for (int i = 0; i < 7; i++) assertFalse(polls.shouldAskFeedback("Steve"));
+        assertTrue(polls.shouldAskFeedback("Steve"));
+        assertTrue(polls.feedbackPrompt("Steve").contains("helpful"));
+        assertTrue(polls.recordFeedback("Steve", "helpful"));
+        assertEquals(1, polls.helpfulCount());
+        assertEquals(0, polls.notHelpfulCount());
     }
 
     @Test
-    void pollCooldownPreventsRapidRestarts() {
+    void recordsImprovementSuggestionsWithoutConsumingNormalChat() {
         PollManager polls = new PollManager();
-        String draft = polls.prepareDefaultPoll();
-        assertTrue(draft.contains("What should we play next?"));
-        polls.onOwnMessage(draft);
-        assertTrue(polls.prepareDefaultPoll().startsWith("Poll-Cooldown"));
-        assertFalse(polls.statistics().isBlank());
+        for (int i = 0; i < 8; i++) polls.shouldAskFeedback("Alex");
+
+        assertFalse(polls.recordFeedback("Alex", "hey, how are you?"));
+        assertTrue(polls.recordFeedback("Alex", "improve: ask fewer questions"));
+        assertEquals(1, polls.suggestionCount());
+    }
+
+    @Test
+    void feedbackStatisticsIncludeAllCategories() {
+        PollManager polls = new PollManager();
+        for (int i = 0; i < 8; i++) polls.shouldAskFeedback("Notch");
+        assertTrue(polls.recordFeedback("Notch", "not helpful"));
+        String stats = polls.statistics();
+        assertTrue(stats.contains("nicht hilfreich 1"));
+        assertTrue(stats.contains("Verbesserungsvorschläge 0"));
     }
 }
