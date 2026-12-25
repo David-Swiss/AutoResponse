@@ -71,15 +71,8 @@ public final class AutoresponseScreen extends Screen {
         }).bounds(c - 112, top + 200, 224, 20).build());
         statusButton = addRenderableWidget(Button.builder(statusText(), b -> {})
                 .bounds(c - 112, top + 224, 224, 20).build());
-        pollButton = addRenderableWidget(Button.builder(Component.literal("Umfrage vorbereiten"), b -> {
-            String draft = AutoresponseClient.pollManager().prepareDefaultPoll();
-            if (draft.startsWith("Poll-Cooldown")) {
-                pollButton.setMessage(Component.literal(draft));
-            } else {
-                AutoresponseClient.openChatDraft(draft);
-                refreshStatus();
-            }
-        }).bounds(c - 112, top + 248, 224, 20).build());
+        pollButton = addRenderableWidget(Button.builder(Component.literal("Feedback-Umfragen: automatisch"), b -> {})
+                .bounds(c - 112, top + 248, 224, 20).build());
         pollStatsButton = addRenderableWidget(Button.builder(pollStatsText(), b -> {})
                 .bounds(c - 112, top + 272, 224, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
