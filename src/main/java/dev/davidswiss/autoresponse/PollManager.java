@@ -19,6 +19,7 @@ public final class PollManager {
     private long endsAt;
     private long nextAllowedAt;
     private boolean active;
+    private boolean prepared;
 
     public synchronized String prepareDefaultPoll() {
         long now = System.currentTimeMillis();
@@ -28,11 +29,23 @@ public final class PollManager {
         question = "What should we play next?";
         options = new String[]{"Sword", "Build", "FFA"};
         votes.clear();
-        endsAt = now + POLL_DURATION_MS;
-        nextAllowedAt = now + POLL_COOLDOWN_MS;
-        active = true;
+        endsAt = 0L;
+        prepared = true;
+        active = false;
         return question + "  1) " + options[0] + "  2) " + options[1]
                 + "  3) " + options[2] + "  (type: vote 1, vote 2 or vote 3)";
+    }
+
+    public synchronized void onOwnMessage(String message) {
+        if (!prepared || message == null) return;
+        String normalized = message.toLowerCase(Locale.ROOT);
+        if (!normalized.startsWith(question.toLowerCase(Locale.ROOT))
+                || !normalized.contains("1)") || !normalized.contains("2)")) return;
+        long now = System.currentTimeMillis();
+        prepared = false;
+        active = true;
+        endsAt = now + POLL_DURATION_MS;
+        nextAllowedAt = now + POLL_COOLDOWN_MS;
     }
 
     public synchronized void onPlayerMessage(String player, String message) {
@@ -50,6 +63,7 @@ public final class PollManager {
 
     public synchronized String statistics() {
         if (question.isBlank()) return "Keine Umfrage gestartet";
+        if (prepared) return "Entwurf bereit · noch nicht veröffentlicht";
         int[] counts = new int[options.length];
         for (int choice : votes.values()) {
             if (choice >= 0 && choice < counts.length) counts[choice]++;
