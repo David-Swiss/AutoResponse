@@ -41,15 +41,17 @@ public final class DuelManager {
             return;
         }
 
-        if (active && event == DuelMessageClassifier.Event.DUEL_END) {
+        if (active && (event == DuelMessageClassifier.Event.DUEL_END
+                || event == DuelMessageClassifier.Event.LOBBY)) {
             active = false;
             pendingRequeue = true;
-            lobbyConfirmed = DuelMessageClassifier.isLobbyConfirmation(rawMessage);
+            lobbyConfirmed = event == DuelMessageClassifier.Event.LOBBY
+                    || DuelMessageClassifier.isLobbyConfirmation(rawMessage);
             pendingSince = System.currentTimeMillis();
             queueAt = pendingSince + QUEUE_DELAY_MS;
             waitingQueueConfirmation = false;
-            status = lobbyConfirmed ? "Ergebnis erkannt · Requeue wartet" : "Ergebnis erkannt · warte auf Lobby";
-            AutoresponseClient.LOGGER.info("Duellende erkannt; warte auf eindeutige Server-Lobbybestätigung.");
+            status = lobbyConfirmed ? "Match beendet · Requeue wartet" : "Defeat erkannt · warte auf Lobby";
+            AutoresponseClient.LOGGER.info("Match-Ende/Defeat erkannt; warte auf Lobbybestätigung vor Requeue.");
             return;
         }
 
