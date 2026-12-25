@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -24,6 +25,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static ReconnectManager reconnectManager;
     private static OllamaManager ollamaManager;
     private static DuelManager duelManager;
+    private static PollManager pollManager;
     private static volatile long connectionEpoch;
 
     @Override
@@ -40,10 +42,12 @@ public final class AutoresponseClient implements ClientModInitializer {
             reconnectManager = new ReconnectManager();
             ollamaManager = new OllamaManager();
             duelManager = new DuelManager();
+            pollManager = new PollManager();
             AutoresponseKeybinds.register();
 
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null && sender.name() != null) {
+                    pollManager.onPlayerMessage(sender.name(), message.getString());
                     chatAssistant.onPlayerMessage(sender.name(), message.getString());
                 } else {
                     duelManager.onServerMessage(message.getString());
@@ -76,7 +80,7 @@ public final class AutoresponseClient implements ClientModInitializer {
             chatDelayQueue.tick(System.currentTimeMillis(), message -> {
                 if (client.getConnection() != null) {
                     try {
-                        client.getConnection().sendChat(message);
+                        client.gui.setScreen(new ChatScreen(message));
                     } catch (RuntimeException exception) {
                         LOGGER.warning("Chat-Nachricht konnte nicht gesendet werden: " + exception.getMessage());
                     }
@@ -100,6 +104,13 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
     public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }
     public static DuelManager duelManager() { return duelManager; }
+    public static PollManager pollManager() { return pollManager; }
+    public static void openChatDraft(String message) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null && client.getConnection() != null) {
+            client.gui.setScreen(new ChatScreen(message));
+        }
+    }
 
     public static java.util.concurrent.CompletableFuture<Void> ensureOllamaReady() {
         if (ollamaManager == null || config == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Ollama nicht initialisiert"));
