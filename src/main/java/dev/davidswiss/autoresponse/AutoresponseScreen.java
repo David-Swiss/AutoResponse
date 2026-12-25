@@ -6,9 +6,8 @@ import net.minecraft.network.chat.Component;
 
 public final class AutoresponseScreen extends Screen {
     private final Screen parent;
-    private Button toggleButton;
-    private Button minimumValueButton;
-    private Button maximumValueButton;
+    private Button delayButton, aiButton, allMessagesButton, reconnectButton;
+    private Button minValue, maxValue;
 
     public AutoresponseScreen(Screen parent) {
         super(Component.literal("Autoresponse"));
@@ -17,76 +16,82 @@ public final class AutoresponseScreen extends Screen {
 
     @Override
     protected void init() {
-        int center = this.width / 2;
-        int top = Math.max(42, this.height / 2 - 92);
-        AutoresponseConfig config = AutoresponseClient.config();
+        int c = width / 2;
+        int top = Math.max(22, height / 2 - 116);
+        AutoresponseConfig cfg = AutoresponseClient.config();
 
-        this.toggleButton = this.addRenderableWidget(Button.builder(toggleLabel(config), button -> {
-            AutoresponseConfig current = AutoresponseClient.config();
-            apply(!current.enabled(), current.minimumDelayMillis(), current.maximumDelayMillis());
-            refreshLabels();
-        }).bounds(center - 105, top, 210, 24).build());
+        delayButton = addRenderableWidget(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
+            AutoresponseConfig x = AutoresponseClient.config();
+            apply(!x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
+                    x.respondToEveryMessage(), x.reconnectEnabled());
+            refresh();
+        }).bounds(c - 112, top, 224, 22).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Minimum -100 ms"), button -> adjustMinimum(-100))
-                .bounds(center - 105, top + 34, 100, 22).build());
-        this.minimumValueButton = this.addRenderableWidget(Button.builder(minimumLabel(config), button -> {})
-                .bounds(center + 5, top + 34, 100, 22).build());
+        aiButton = addRenderableWidget(Button.builder(label("Lokale KI", cfg.aiEnabled()), b -> {
+            AutoresponseConfig x = AutoresponseClient.config();
+            apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), !x.aiEnabled(),
+                    x.respondToEveryMessage(), x.reconnectEnabled());
+            refresh();
+        }).bounds(c - 112, top + 28, 224, 22).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Maximum -100 ms"), button -> adjustMaximum(-100))
-                .bounds(center - 105, top + 62, 100, 22).build());
-        this.maximumValueButton = this.addRenderableWidget(Button.builder(maximumLabel(config), button -> {})
-                .bounds(center + 5, top + 62, 100, 22).build());
+        allMessagesButton = addRenderableWidget(Button.builder(label("Auf jede Nachricht reagieren", cfg.respondToEveryMessage()), b -> {
+            AutoresponseConfig x = AutoresponseClient.config();
+            apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
+                    !x.respondToEveryMessage(), x.reconnectEnabled());
+            refresh();
+        }).bounds(c - 112, top + 56, 224, 22).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Minimum +100 ms"), button -> adjustMinimum(100))
-                .bounds(center - 105, top + 90, 100, 22).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Maximum +100 ms"), button -> adjustMaximum(100))
-                .bounds(center + 5, top + 90, 100, 22).build());
+        reconnectButton = addRenderableWidget(Button.builder(label("Wiederverbinden", cfg.reconnectEnabled()), b -> {
+            AutoresponseConfig x = AutoresponseClient.config();
+            apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
+                    x.respondToEveryMessage(), !x.reconnectEnabled());
+            refresh();
+        }).bounds(c - 112, top + 84, 224, 22).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Schließen"), button -> onClose())
-                .bounds(center - 105, top + 126, 210, 24).build());
+        addRenderableWidget(Button.builder(Component.literal("Minimum −100 ms"), b -> adjust(-100, true))
+                .bounds(c - 112, top + 114, 108, 20).build());
+        minValue = addRenderableWidget(Button.builder(Component.literal(cfg.minimumDelayMillis() + " ms"), b -> {})
+                .bounds(c + 4, top + 114, 108, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Maximum −100 ms"), b -> adjust(-100, false))
+                .bounds(c - 112, top + 138, 108, 20).build());
+        maxValue = addRenderableWidget(Button.builder(Component.literal(cfg.maximumDelayMillis() + " ms"), b -> {})
+                .bounds(c + 4, top + 138, 108, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Minimum +100 ms"), b -> adjust(100, true))
+                .bounds(c - 112, top + 162, 108, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Maximum +100 ms"), b -> adjust(100, false))
+                .bounds(c + 4, top + 162, 108, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
+                .bounds(c - 112, top + 190, 224, 22).build());
     }
 
-    private void adjustMinimum(long amount) {
-        AutoresponseConfig current = AutoresponseClient.config();
-        long minimum = Math.max(0L, Math.min(60_000L, current.minimumDelayMillis() + amount));
-        long maximum = Math.max(current.maximumDelayMillis(), minimum);
-        apply(current.enabled(), minimum, maximum);
-        refreshLabels();
+    private void adjust(long amount, boolean minimumValue) {
+        AutoresponseConfig x = AutoresponseClient.config();
+        long min = x.minimumDelayMillis(), max = x.maximumDelayMillis();
+        if (minimumValue) { min = Math.max(0, Math.min(60_000, min + amount)); max = Math.max(max, min); }
+        else { max = Math.max(min, Math.min(120_000, max + amount)); }
+        apply(x.delayEnabled(), min, max, x.aiEnabled(), x.respondToEveryMessage(), x.reconnectEnabled());
+        refresh();
     }
 
-    private void adjustMaximum(long amount) {
-        AutoresponseConfig current = AutoresponseClient.config();
-        long maximum = Math.max(current.minimumDelayMillis(),
-                Math.min(120_000L, current.maximumDelayMillis() + amount));
-        apply(current.enabled(), current.minimumDelayMillis(), maximum);
-        refreshLabels();
+    private void apply(boolean delay, long min, long max, boolean ai, boolean all, boolean reconnect) {
+        AutoresponseConfig x = AutoresponseClient.config();
+        AutoresponseClient.updateConfig(new AutoresponseConfig(delay, min, max, ai, all, reconnect,
+                x.aiEndpoint(), x.aiModel()));
     }
 
-    private void apply(boolean enabled, long minimum, long maximum) {
-        AutoresponseClient.updateConfig(new AutoresponseConfig(enabled, minimum, maximum));
+    private void refresh() {
+        AutoresponseConfig x = AutoresponseClient.config();
+        delayButton.setMessage(label("Schreibverzögerung", x.delayEnabled()));
+        aiButton.setMessage(label("Lokale KI", x.aiEnabled()));
+        allMessagesButton.setMessage(label("Auf jede Nachricht reagieren", x.respondToEveryMessage()));
+        reconnectButton.setMessage(label("Wiederverbinden", x.reconnectEnabled()));
+        minValue.setMessage(Component.literal(x.minimumDelayMillis() + " ms"));
+        maxValue.setMessage(Component.literal(x.maximumDelayMillis() + " ms"));
     }
 
-    private void refreshLabels() {
-        AutoresponseConfig config = AutoresponseClient.config();
-        toggleButton.setMessage(toggleLabel(config));
-        minimumValueButton.setMessage(minimumLabel(config));
-        maximumValueButton.setMessage(maximumLabel(config));
+    private static Component label(String name, boolean enabled) {
+        return Component.literal(name + ": " + (enabled ? "AN" : "AUS"));
     }
 
-    private static Component toggleLabel(AutoresponseConfig config) {
-        return Component.literal("Schreibverzögerung: " + (config.enabled() ? "AN" : "AUS"));
-    }
-
-    private static Component minimumLabel(AutoresponseConfig config) {
-        return Component.literal(config.minimumDelayMillis() + " ms");
-    }
-
-    private static Component maximumLabel(AutoresponseConfig config) {
-        return Component.literal(config.maximumDelayMillis() + " ms");
-    }
-
-    @Override
-    public void onClose() {
-        this.minecraft.gui.setScreen(this.parent);
-    }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 }
