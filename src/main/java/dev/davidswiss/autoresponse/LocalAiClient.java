@@ -20,6 +20,11 @@ public final class LocalAiClient {
             .build();
 
     public CompletableFuture<String> generate(String endpoint, String model, String player, String style, String message) {
+        return generate(endpoint, model, player, style, message, "");
+    }
+
+    public CompletableFuture<String> generate(String endpoint, String model, String player, String style,
+                                               String message, String conversationContext) {
         try {
             URI uri = validateEndpoint(endpoint);
             if (model == null || model.isBlank() || model.length() > 100) {
