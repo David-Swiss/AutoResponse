@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 public final class AutoresponseScreen extends Screen {
     private final Screen parent;
     private Button delayButton, aiButton, allMessagesButton, reconnectButton;
-    private Button minValue, maxValue;
+    private Button minValue, maxValue, testAiButton, profilesButton, statusButton;
 
     public AutoresponseScreen(Screen parent) {
         super(Component.literal("Autoresponse"));
@@ -18,7 +18,7 @@ public final class AutoresponseScreen extends Screen {
     @Override
     protected void init() {
         int c = width / 2;
-        int top = Math.max(22, height / 2 - 116);
+        int top = Math.max(8, height / 2 - 140);
         AutoresponseConfig cfg = AutoresponseClient.config();
 
         delayButton = addRenderableWidget(Button.builder(label("Schreibverzögerung", cfg.delayEnabled()), b -> {
@@ -26,50 +26,75 @@ public final class AutoresponseScreen extends Screen {
             apply(!x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
                     x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top, 224, 22).build());
+        }).bounds(c - 112, top, 224, 20).build());
 
         aiButton = addRenderableWidget(Button.builder(label("Lokale KI", cfg.aiEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), !x.aiEnabled(),
                     x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top + 28, 224, 22).build());
+        }).bounds(c - 112, top + 24, 224, 20).build());
 
         allMessagesButton = addRenderableWidget(Button.builder(label("Auf jede Nachricht reagieren", cfg.respondToEveryMessage()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
                     !x.respondToEveryMessage(), x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top + 56, 224, 22).build());
+        }).bounds(c - 112, top + 48, 224, 20).build());
 
         reconnectButton = addRenderableWidget(Button.builder(label("Wiederverbinden", cfg.reconnectEnabled()), b -> {
             AutoresponseConfig x = AutoresponseClient.config();
             apply(x.delayEnabled(), x.minimumDelayMillis(), x.maximumDelayMillis(), x.aiEnabled(),
                     x.respondToEveryMessage(), !x.reconnectEnabled());
             refresh();
-        }).bounds(c - 112, top + 84, 224, 22).build());
+        }).bounds(c - 112, top + 72, 224, 20).build());
 
         addRenderableWidget(Button.builder(Component.literal("Minimum −100 ms"), b -> adjust(-100, true))
-                .bounds(c - 112, top + 114, 108, 20).build());
+                .bounds(c - 112, top + 100, 108, 20).build());
         minValue = addRenderableWidget(Button.builder(Component.literal(cfg.minimumDelayMillis() + " ms"), b -> {})
-                .bounds(c + 4, top + 114, 108, 20).build());
+                .bounds(c + 4, top + 100, 108, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Maximum −100 ms"), b -> adjust(-100, false))
-                .bounds(c - 112, top + 138, 108, 20).build());
+                .bounds(c - 112, top + 124, 108, 20).build());
         maxValue = addRenderableWidget(Button.builder(Component.literal(cfg.maximumDelayMillis() + " ms"), b -> {})
-                .bounds(c + 4, top + 138, 108, 20).build());
+                .bounds(c + 4, top + 124, 108, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Minimum +100 ms"), b -> adjust(100, true))
-                .bounds(c - 112, top + 162, 108, 20).build());
+                .bounds(c - 112, top + 148, 108, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Maximum +100 ms"), b -> adjust(100, false))
-                .bounds(c + 4, top + 162, 108, 20).build());
+                .bounds(c + 4, top + 148, 108, 20).build());
+
+        testAiButton = addRenderableWidget(Button.builder(Component.literal("KI-Verbindung testen"), b -> testAi())
+                .bounds(c - 112, top + 176, 224, 20).build());
+        profilesButton = addRenderableWidget(Button.builder(Component.literal("Spielerprofile löschen"), b -> {
+            AutoresponseClient.clearPlayerProfiles();
+            refresh();
+        }).bounds(c - 112, top + 200, 224, 20).build());
+        statusButton = addRenderableWidget(Button.builder(statusText(), b -> {})
+                .bounds(c - 112, top + 224, 224, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
-                .bounds(c - 112, top + 190, 224, 22).build());
+                .bounds(c - 112, top + 248, 224, 20).build());
+    }
+
+    private void testAi() {
+        testAiButton.setMessage(Component.literal("KI wird getestet ..."));
+        testAiButton.active = false;
+        AutoresponseClient.testAiConnection().whenComplete((reply, error) -> Minecraft.getInstance().execute(() -> {
+            if (testAiButton == null) return;
+            testAiButton.active = true;
+            testAiButton.setMessage(Component.literal(error == null
+                    ? "KI erreichbar: " + reply
+                    : "KI nicht erreichbar (Konsole prüfen)"));
+        }));
     }
 
     private void adjust(long amount, boolean minimumValue) {
         AutoresponseConfig x = AutoresponseClient.config();
         long min = x.minimumDelayMillis(), max = x.maximumDelayMillis();
-        if (minimumValue) { min = Math.max(0, Math.min(60_000, min + amount)); max = Math.max(max, min); }
-        else { max = Math.max(min, Math.min(120_000, max + amount)); }
+        if (minimumValue) {
+            min = Math.max(0, Math.min(60_000, min + amount));
+            max = Math.max(max, min);
+        } else {
+            max = Math.max(min, Math.min(120_000, max + amount));
+        }
         apply(x.delayEnabled(), min, max, x.aiEnabled(), x.respondToEveryMessage(), x.reconnectEnabled());
         refresh();
     }
@@ -88,6 +113,12 @@ public final class AutoresponseScreen extends Screen {
         reconnectButton.setMessage(label("Wiederverbinden", x.reconnectEnabled()));
         minValue.setMessage(Component.literal(x.minimumDelayMillis() + " ms"));
         maxValue.setMessage(Component.literal(x.maximumDelayMillis() + " ms"));
+        statusButton.setMessage(statusText());
+    }
+
+    private static Component statusText() {
+        return Component.literal("Profile: " + AutoresponseClient.playerProfileCount()
+                + " | Warteschlange: " + AutoresponseClient.chatDelayQueue().pendingCount());
     }
 
     private static Component label(String name, boolean enabled) {
