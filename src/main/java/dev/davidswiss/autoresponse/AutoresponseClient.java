@@ -77,6 +77,11 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
     public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }
 
+    public static java.util.concurrent.CompletableFuture<Void> ensureOllamaReady() {
+        if (ollamaManager == null || config == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Ollama nicht initialisiert"));
+        return ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel());
+    }
+
     public static java.util.concurrent.CompletableFuture<String> testAiConnection() {
         if (aiClient == null || config == null || ollamaManager == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("KI nicht initialisiert"));
         return ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel())
