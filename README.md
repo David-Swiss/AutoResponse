@@ -15,8 +15,9 @@ Client-side Fabric mod for Minecraft Java 26.4.1 (Java 25).
 - Mehrdeutige Meldungen wie eine allgemeine Erwähnung von „lobby“, „victory“ oder „opponent“ lösen keine Duell-/Requeue-Aktion aus.
 - Nach einem Disconnect wird ein ausstehender Requeue zurückgehalten, bis Reconnect und Lobbybestätigung erfolgt sind; ein veralteter Vorgang läuft nach zehn Minuten ab.
 - KI-Antworten über Ollama; standardmäßig aktiviert. Ollama wird erkannt bzw. gestartet und das konfigurierte Modell bei Bedarf geladen.
-- KI-Antworten werden mit Schreibverzögerung als editierbarer Entwurf im Minecraft-Chatfenster geöffnet. Die Mod sendet sie nicht ungeprüft; Enter bleibt eine bewusste Nutzeraktion.
-- Lokale Umfragen mit explizitem `vote 1`-Format, einer Stimme pro Spieler, zwei Minuten Laufzeit, fünf Minuten Cooldown und einer Statistik-Anzeige im GUI. Umfragen werden als Entwurf vorbereitet und müssen manuell veröffentlicht werden.
+- KI-Antworten werden nach einer einstellbaren Schreibverzögerung automatisch in den Minecraft-Chat gesendet.
+- Die KI nutzt einen begrenzten Gesprächsverlauf pro Spieler, antwortet kontextbezogen und stellt passende Rückfragen, wenn es natürlich passt.
+- Nach jeweils acht KI-Antworten fragt sie gelegentlich nach Feedback: `helpful`, `not helpful` oder `improve: ...`. Die aggregierten Zahlen werden lokal gespeichert und im GUI angezeigt; normale Chatnachrichten werden nicht als Feedback gezählt.
 - Fehlgeschlagene Ollama-Starts können erneut versucht werden; Modell-/Endpunktänderungen lösen eine neue Prüfung aus.
 - KI-Antworten aus einer alten Serversitzung werden nach Serverwechsel verworfen.
 - Lokale Profile für bis zu 200 Spieler mit Interaktionsanzahl und grobem Kommunikationsstil; keine vollständigen Chatverläufe.
