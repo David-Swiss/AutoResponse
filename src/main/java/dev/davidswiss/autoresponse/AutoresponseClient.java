@@ -102,7 +102,12 @@ public final class AutoresponseClient implements ClientModInitializer {
 
     public static boolean startAssistant() {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.getConnection() == null || assistantRunning) return false;
+        if (client.player == null || client.getConnection() == null || assistantRunning || config == null) return false;
+        if (!config.aiEnabled()) {
+            updateConfig(new AutoresponseConfig(config.delayEnabled(), config.minimumDelayMillis(),
+                    config.maximumDelayMillis(), true, config.respondToEveryMessage(),
+                    config.reconnectEnabled(), config.aiEndpoint(), config.aiModel()));
+        }
         assistantRunning = true;
         pollManager.startSession();
         queueChatMessage("Hello! How are you?");
