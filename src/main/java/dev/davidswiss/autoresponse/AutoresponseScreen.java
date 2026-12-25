@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 
 public final class AutoresponseScreen extends Screen {
     private final Screen parent;
-    private Button delayButton, aiButton, allMessagesButton, reconnectButton;
+    private Button delayButton, aiButton, allMessagesButton, reconnectButton, startButton;
     private Button minValue, maxValue, testAiButton, profilesButton, statusButton, pollButton, pollStatsButton;
     private long lastStatusRefresh;
 
@@ -71,8 +71,14 @@ public final class AutoresponseScreen extends Screen {
         }).bounds(c - 112, top + 200, 224, 20).build());
         statusButton = addRenderableWidget(Button.builder(statusText(), b -> {})
                 .bounds(c - 112, top + 224, 224, 20).build());
-        pollButton = addRenderableWidget(Button.builder(Component.literal("Feedback-Umfragen: automatisch"), b -> {})
-                .bounds(c - 112, top + 248, 224, 20).build());
+        startButton = addRenderableWidget(Button.builder(startText(), b -> {
+            if (AutoresponseClient.assistantRunning()) {
+                AutoresponseClient.stopAssistant();
+            } else if (!AutoresponseClient.startAssistant()) {
+                startButton.setMessage(Component.literal("Zuerst Server verbinden"));
+            }
+            refreshStatus();
+        }).bounds(c - 112, top + 248, 224, 20).build());
         pollStatsButton = addRenderableWidget(Button.builder(pollStatsText(), b -> {})
                 .bounds(c - 112, top + 272, 224, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Schließen"), b -> onClose())
@@ -136,6 +142,7 @@ public final class AutoresponseScreen extends Screen {
         if (statusButton != null) statusButton.setMessage(statusText());
         if (profilesButton != null) profilesButton.setMessage(profileQueueText());
         if (pollStatsButton != null) pollStatsButton.setMessage(pollStatsText());
+        if (startButton != null) startButton.setMessage(startText());
     }
 
     private static Component statusText() {
@@ -153,8 +160,11 @@ public final class AutoresponseScreen extends Screen {
     private static Component pollStatsText() {
         PollManager manager = AutoresponseClient.pollManager();
         if (manager == null) return Component.literal("Feedback: nicht bereit");
-        return Component.literal("Feedback +" + manager.helpfulCount() + " / -" + manager.notHelpfulCount()
-                + " · Ideen " + manager.suggestionCount());
+        return Component.literal(compact(manager.statistics(), 34));
+    }
+
+    private static Component startText() {
+        return Component.literal(AutoresponseClient.assistantRunning() ? "KI STOPPEN" : "KI STARTEN");
     }
 
     private static Component profileQueueText() {
