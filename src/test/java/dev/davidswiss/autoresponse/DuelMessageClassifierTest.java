@@ -17,6 +17,10 @@ class DuelMessageClassifierTest {
     void recognizesOnlyExplicitDuelResults() {
         assertEquals(DuelMessageClassifier.Event.DUEL_END, DuelMessageClassifier.classify("You won the duel!"));
         assertEquals(DuelMessageClassifier.Event.DUEL_END, DuelMessageClassifier.classify("You have been defeated."));
+        assertEquals(DuelMessageClassifier.Event.DUEL_END, DuelMessageClassifier.classify("§c§lDEFEAT"));
+        assertEquals(DuelMessageClassifier.Event.DUEL_END, DuelMessageClassifier.classify("DEFEAT!"));
+        assertEquals(DuelMessageClassifier.Event.DUEL_END, DuelMessageClassifier.classify("The match was aborted"));
+        assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("Defeat the dragon in the lobby"));
         assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("Victory is a nice map name"));
         assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("Defeat the dragon in the lobby"));
     }
@@ -25,6 +29,7 @@ class DuelMessageClassifierTest {
     void doesNotTreatAnyMentionOfLobbyAsLobbyConfirmation() {
         assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("The lobby is currently full"));
         assertEquals(DuelMessageClassifier.Event.LOBBY, DuelMessageClassifier.classify("You have been sent to the lobby"));
+        assertEquals(DuelMessageClassifier.Event.LOBBY, DuelMessageClassifier.classify("LOBBY"));
         assertTrue(DuelMessageClassifier.isLobbyConfirmation("Returned to the lobby"));
         assertFalse(DuelMessageClassifier.isLobbyConfirmation("Someone is waiting in the lobby chat"));
     }
