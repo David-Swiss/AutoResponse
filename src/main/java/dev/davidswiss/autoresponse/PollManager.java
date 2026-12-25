@@ -27,7 +27,7 @@ public final class PollManager {
             return "Poll-Cooldown aktiv · noch " + Math.max(1, (nextAllowedAt - now) / 1000) + " s";
         }
         question = "What should we play next?";
-        options = new String[]{"Sword", "Build", "FFA"};
+        options = new String[]{"Parkour", "Build", "FFA"};
         votes.clear();
         endsAt = 0L;
         prepared = true;
