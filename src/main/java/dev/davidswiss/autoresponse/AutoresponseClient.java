@@ -90,6 +90,7 @@ public final class AutoresponseClient implements ClientModInitializer {
 
     public static void updateConfig(AutoresponseConfig updated) {
         config = updated;
+        if (updated.aiEnabled() && ollamaManager != null) ollamaManager.ensureReady(updated.aiEndpoint(), updated.aiModel());
         chatDelayQueue.setDelayRange(updated.delayEnabled() ? updated.minimumDelayMillis() : 0L,
                 updated.delayEnabled() ? updated.maximumDelayMillis() : 0L);
         try { updated.save(configPath); }
