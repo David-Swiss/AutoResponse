@@ -1,38 +1,50 @@
 package dev.davidswiss.autoresponse;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PollManagerTest {
     @Test
-    void asksForFeedbackPeriodicallyAndCountsHelpfulAnswers() {
+    void asksPublicPollAfterFiveAiReplies() {
         PollManager polls = new PollManager();
-        for (int i = 0; i < 7; i++) assertFalse(polls.shouldAskFeedback("Steve"));
-        assertTrue(polls.shouldAskFeedback("Steve"));
-        assertTrue(polls.feedbackPrompt("Steve").contains("helpful"));
-        assertTrue(polls.recordFeedback("Steve", "helpful"));
-        assertEquals(1, polls.helpfulCount());
-        assertEquals(0, polls.notHelpfulCount());
+        for (int i = 0; i < 4; i++) assertFalse(polls.onAiReply());
+        assertTrue(polls.onAiReply());
+        assertTrue(polls.pollMessage().contains("Was I helpful? Yes or No?"));
     }
 
     @Test
-    void recordsImprovementSuggestionsWithoutConsumingNormalChat() {
-        PollManager polls = new PollManager();
-        for (int i = 0; i < 8; i++) polls.shouldAskFeedback("Alex");
+    void recordsOneYesOrNoVotePerPlayerAndCalculatesPercentages(@TempDir Path directory) {
+        PollManager polls = new PollManager(directory.resolve("feedback.properties"));
+        for (int i = 0; i < 5; i++) polls.onAiReply();
 
-        assertFalse(polls.recordFeedback("Alex", "hey, how are you?"));
-        assertTrue(polls.recordFeedback("Alex", "improve: ask fewer questions"));
-        assertEquals(1, polls.suggestionCount());
+        assertTrue(polls.recordVote("Steve", "Yes"));
+        assertTrue(polls.recordVote("Alex", "no"));
+        assertTrue(polls.recordVote("Steve", "No"));
+        assertEquals(1, polls.yesCount());
+        assertEquals(1, polls.noCount());
+        assertEquals(2, polls.totalVotes());
+        assertTrue(polls.statistics().contains("Yes 50%"));
+        assertTrue(polls.statistics().contains("No 50%"));
+        assertNotEquals("no votes yet", polls.lastVoteTime());
+        assertTrue(Files.readString(directory.resolve("autoresponse-feedback-votes.csv")).contains("Steve,Yes"));
     }
 
     @Test
-    void feedbackStatisticsIncludeAllCategories() {
-        PollManager polls = new PollManager();
-        for (int i = 0; i < 8; i++) polls.shouldAskFeedback("Notch");
-        assertTrue(polls.recordFeedback("Notch", "not helpful"));
-        String stats = polls.statistics();
-        assertTrue(stats.contains("nicht hilfreich 1"));
-        assertTrue(stats.contains("Verbesserungsvorschläge 0"));
+    void ignoresOtherMessagesAndPersistsTotalsAcrossRestarts(@TempDir Path directory) {
+        Path stats = directory.resolve("feedback.properties");
+        PollManager first = new PollManager(stats);
+        for (int i = 0; i < 5; i++) first.onAiReply();
+        assertFalse(first.recordVote("Alex", "maybe"));
+        assertTrue(first.recordVote("Alex", "yes"));
+
+        PollManager restored = new PollManager(stats);
+        assertEquals(1, restored.yesCount());
+        assertEquals(0, restored.noCount());
+        assertNotEquals("no votes yet", restored.lastVoteTime());
     }
 }
