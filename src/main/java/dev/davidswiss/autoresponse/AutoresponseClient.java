@@ -28,7 +28,8 @@ public final class AutoresponseClient implements ClientModInitializer {
         configPath = FabricLoader.getInstance().getConfigDir().resolve("autoresponse.properties");
         try {
             config = AutoresponseConfig.load(configPath);
-            chatDelayQueue = new ChatDelayQueue(config.delayEnabled() ? config.minimumDelayMillis() : 0L,\n                    config.delayEnabled() ? config.maximumDelayMillis() : 0L);
+            chatDelayQueue = new ChatDelayQueue(config.delayEnabled() ? config.minimumDelayMillis() : 0L,
+                    config.delayEnabled() ? config.maximumDelayMillis() : 0L);
             memoryStore = new PlayerMemoryStore(FabricLoader.getInstance().getConfigDir().resolve("autoresponse-players.properties"));
             memoryStore.load();
             aiClient = new LocalAiClient();
@@ -65,7 +66,8 @@ public final class AutoresponseClient implements ClientModInitializer {
 
     public static void updateConfig(AutoresponseConfig updated) {
         config = updated;
-        chatDelayQueue.setDelayRange(updated.delayEnabled() ? updated.minimumDelayMillis() : 0L,\n                updated.delayEnabled() ? updated.maximumDelayMillis() : 0L);
+        chatDelayQueue.setDelayRange(updated.delayEnabled() ? updated.minimumDelayMillis() : 0L,
+                updated.delayEnabled() ? updated.maximumDelayMillis() : 0L);
         try { updated.save(configPath); }
         catch (IOException exception) { LOGGER.log(Level.SEVERE, "Settings could not be saved.", exception); }
     }
