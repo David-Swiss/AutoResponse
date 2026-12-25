@@ -42,7 +42,7 @@ public final class AutoresponseClient implements ClientModInitializer {
             reconnectManager = new ReconnectManager();
             ollamaManager = new OllamaManager();
             duelManager = new DuelManager();
-            pollManager = new PollManager();
+            pollManager = new PollManager(FabricLoader.getInstance().getConfigDir().resolve("autoresponse-feedback.properties"));
             AutoresponseKeybinds.register();
 
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
