@@ -2,21 +2,25 @@ package dev.davidswiss.autoresponse;
 
 import net.minecraft.client.Minecraft;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Duel-aware, rate-limited chat assistant with compact per-player memory. */
+/** Conversational local AI assistant with bounded per-player context and feedback prompts. */
 public final class ChatAssistant {
-    private static final long PLAYER_COOLDOWN_MS = 8_000L;
-    private static final long DUEL_PLAYER_COOLDOWN_MS = 4_000L;
-    private static final long GLOBAL_COOLDOWN_MS = 3_000L;
-    private static final long DUPLICATE_WINDOW_MS = 30_000L;
+    private static final long PLAYER_COOLDOWN_MS = 12_000L;
+    private static final long DUEL_PLAYER_COOLDOWN_MS = 8_000L;
+    private static final long GLOBAL_COOLDOWN_MS = 5_000L;
+    private static final long DUPLICATE_WINDOW_MS = 45_000L;
+    private static final int MAX_HISTORY_ITEMS = 10;
 
     private final PlayerMemoryStore memory;
     private final LocalAiClient ai;
     private final Map<String, Long> playerCooldowns = new ConcurrentHashMap<>();
     private final Map<String, Long> recentMessages = new ConcurrentHashMap<>();
+    private final Map<String, Deque<String>> conversations = new ConcurrentHashMap<>();
     private volatile long globalCooldownUntil;
 
     public ChatAssistant(PlayerMemoryStore memory, LocalAiClient ai) {
@@ -32,6 +36,9 @@ public final class ChatAssistant {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.getConnection() == null
                 || sender.equalsIgnoreCase(client.player.getName().getString())) return;
+
+        PollManager feedback = AutoresponseClient.pollManager();
+        if (feedback != null && feedback.recordFeedback(sender, clean)) return;
 
         AutoresponseConfig config = AutoresponseClient.config();
         if (config == null || !config.aiEnabled()) return;
@@ -58,16 +65,29 @@ public final class ChatAssistant {
         globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
         playerCooldowns.put(normalizedSender, now);
         long responseSession = AutoresponseClient.sessionEpoch();
+        Deque<String> history = conversations.computeIfAbsent(normalizedSender, ignored -> new ArrayDeque<>());
+        String context;
+        synchronized (history) {
+            context = String.join("\n", history);
+            history.addLast("Player: " + clean);
+            while (history.size() > MAX_HISTORY_ITEMS) history.removeFirst();
+        }
 
         AutoresponseClient.ensureOllamaReady().thenCompose(ignored ->
                 ai.generate(config.aiEndpoint(), config.aiModel(), sender,
-                        duelActive ? profile + ", context=active sword chat duel; keep it playful and sportsmanlike" : profile,
-                        clean))
+                        duelActive ? profile + ", context=active friendly chat duel" : profile,
+                        clean, context))
                 .thenAccept(reply -> {
-                    if (reply != null && !reply.isBlank()
-                            && AutoresponseClient.sessionEpoch() == responseSession
-                            && Minecraft.getInstance().getConnection() != null) {
-                        AutoresponseClient.queueChatMessage(reply);
+                    if (reply == null || reply.isBlank()
+                            || AutoresponseClient.sessionEpoch() != responseSession
+                            || Minecraft.getInstance().getConnection() == null) return;
+                    synchronized (history) {
+                        history.addLast("AI: " + reply);
+                        while (history.size() > MAX_HISTORY_ITEMS) history.removeFirst();
+                    }
+                    AutoresponseClient.queueChatMessage(reply);
+                    if (feedback != null && feedback.shouldAskFeedback(sender)) {
+                        AutoresponseClient.queueChatMessage(feedback.feedbackPrompt(sender));
                     }
                 })
                 .exceptionally(error -> {
