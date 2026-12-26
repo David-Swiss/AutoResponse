@@ -49,13 +49,13 @@ public final class AutoresponseClient implements ClientModInitializer {
                 if (sender != null && sender.name() != null) {
                     chatAssistant.onPlayerMessage(sender.name(), message.getString());
                 }
-                }
             });
 
             ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
                 connectionEpoch++;
                 chatDelayQueue.clear();
                 assistantRunning = false;
+                assistantStarting = false;
                 pollManager.stopSession();
                 reconnectManager.onDisconnect(client);
             });
@@ -103,7 +103,9 @@ public final class AutoresponseClient implements ClientModInitializer {
                     config.reconnectEnabled(), config.aiEndpoint(), config.aiModel()));
         }
         assistantStarting = true;
+        long startEpoch = connectionEpoch;
         ensureOllamaReady().whenComplete((ignored, error) -> client.execute(() -> {
+            if (!assistantStarting || connectionEpoch != startEpoch) return;
             assistantStarting = false;
             if (error != null) {
                 assistantRunning = false;
