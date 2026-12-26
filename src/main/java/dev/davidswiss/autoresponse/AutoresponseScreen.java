@@ -18,7 +18,7 @@ public final class AutoresponseScreen extends Screen {
     private final Screen parent;
     private final List<Button> scrollButtons = new ArrayList<>();
     private Button delayButton, aiButton, allMessagesButton, reconnectButton, startButton;
-    private Button minValue, maxValue, testAiButton, profilesButton, statusButton, pollStatsButton, pollTimeButton;
+    private Button minValue, maxValue, testAiButton, profilesButton, statusButton, pollStatsButton, pollTimeButton, pollAnswersButton;
     private long lastStatusRefresh;
     private int scrollOffset;
     private int maxScroll;
@@ -99,6 +99,8 @@ public final class AutoresponseScreen extends Screen {
             if (polls != null) b.setMessage(Component.literal(polls.statistics()));
         }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
         pollTimeButton = addScrollButton(Button.builder(pollTimeText(), b -> {})
+                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        pollAnswersButton = addScrollButton(Button.builder(pollAnswersText(), b -> {})
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
         addScrollButton(Button.builder(Component.literal("Schließen"), b -> onClose())
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
@@ -211,6 +213,7 @@ public final class AutoresponseScreen extends Screen {
         if (profilesButton != null) profilesButton.setMessage(profileQueueText());
         if (pollStatsButton != null) pollStatsButton.setMessage(pollStatsText());
         if (pollTimeButton != null) pollTimeButton.setMessage(pollTimeText());
+        if (pollAnswersButton != null) pollAnswersButton.setMessage(pollAnswersText());
         if (startButton != null) startButton.setMessage(startText());
     }
 
@@ -229,13 +232,19 @@ public final class AutoresponseScreen extends Screen {
         if (manager == null) return Component.literal("Feedback: nicht bereit");
         int total = manager.totalVotes();
         int yes = total == 0 ? 0 : Math.round(manager.yesCount() * 100f / total);
-        return Component.literal("Yes " + yes + "% (" + manager.yesCount() + ") · No "
-                + (total == 0 ? 0 : 100 - yes) + "% (" + manager.noCount() + ")");
+        return Component.literal("Yes " + yes + "% · No "
+                + (total == 0 ? 0 : 100 - yes) + "% · " + total + " votes");
     }
 
     private static Component pollTimeText() {
         PollManager manager = AutoresponseClient.pollManager();
-        return Component.literal("Letzte Stimme: " + (manager == null ? "—" : manager.lastVoteTime()));
+        return Component.literal(manager == null ? "Poll: unavailable"
+                : manager.pollStatus() + " · Last: " + manager.lastVoteTime());
+    }
+
+    private static Component pollAnswersText() {
+        PollManager manager = AutoresponseClient.pollManager();
+        return Component.literal("Recent answers: " + (manager == null ? "—" : manager.recentVotesSummary()));
     }
 
     private static Component startText() {
