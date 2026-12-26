@@ -46,6 +46,7 @@ public final class AutoresponseClient implements ClientModInitializer {
             pollManager = new PollManager(FabricLoader.getInstance().getConfigDir().resolve("autoresponse-feedback.properties"));
             duelManager = new DuelManager();
             AutoresponseKeybinds.register();
+            AutoUpdater.checkForUpdates();
 
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null && sender.name() != null) {
@@ -99,6 +100,9 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static boolean queueChatMessage(String message) {
         return chatDelayQueue != null && chatDelayQueue.enqueue(message, System.currentTimeMillis());
     }
+
+    public static String updaterStatus() { return AutoUpdater.status(); }
+    public static void checkForUpdates() { AutoUpdater.checkForUpdates(); }
 
     public static boolean assistantRunning() { return assistantRunning; }
     public static boolean assistantStarting() { return assistantStarting; }
