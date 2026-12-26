@@ -31,7 +31,12 @@ class PollManagerTest {
         assertTrue(polls.statistics().contains("Yes 50%"));
         assertTrue(polls.statistics().contains("No 50%"));
         assertNotEquals("no votes yet", polls.lastVoteTime());
+        assertTrue(polls.recentVotesSummary().contains("Steve=Yes"));
+        assertTrue(polls.recentVotesSummary().contains("Alex=No"));
+        assertTrue(polls.pollStatus().startsWith("Poll open"));
         assertTrue(Files.readString(directory.resolve("autoresponse-feedback-votes.csv")).contains("Steve,Yes"));
+        PollManager restored = new PollManager(directory.resolve("feedback.properties"));
+        assertTrue(restored.recentVotesSummary().contains("Steve=Yes"));
     }
 
     @Test
