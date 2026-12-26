@@ -24,7 +24,7 @@ public final class ChatAssistant {
     private volatile long globalCooldownUntil;
     private volatile String status = "Waiting for chat messages";
 
-    public String status() { return status; }\n    private volatile String status = "Waiting for chat messages";\n\n    public String status() { return status; }
+    public String status() { return status; }
 
     public ChatAssistant(PlayerMemoryStore memory, LocalAiClient ai) {
         this.memory = memory;
@@ -103,7 +103,7 @@ public final class ChatAssistant {
                 });
     }
 
-    private static String rootMessage(Throwable error) {\n        Throwable cause = error;\n        while (cause.getCause() != null) cause = cause.getCause();\n        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();\n    }\n\n    private static String rootMessage(Throwable error) {
+    private static String rootMessage(Throwable error) {
         Throwable cause = error;
         while (cause.getCause() != null) cause = cause.getCause();
         return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
