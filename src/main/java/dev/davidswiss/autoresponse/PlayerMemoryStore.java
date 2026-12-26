@@ -16,7 +16,7 @@ public final class PlayerMemoryStore {
     private static final int MAX_PROFILES = 200;
     private static final Pattern FRIENDLY = Pattern.compile("\\b(gg|nice|thanks|thank you|please|hello|hey|hi)\\b");
     private static final Pattern TOXIC = Pattern.compile("\\b(ez|noob|trash|bad|cope|stupid|idiot)\\b");
-    private static final Pattern COMPETITIVE = Pattern.compile("\\b(duel|fight|rank|win|lose|queue|combo)\\b");
+    private static final Pattern COMPETITIVE = Pattern.compile("\\b(duel|fight|rank|win|lose|queue|combo)\\b");\n    private static final Pattern BUILDING = Pattern.compile("\\b(build|base|house|farm|redstone)\\b");\n    private static final Pattern EXPLORING = Pattern.compile("\\b(map|biome|explore|cave|village)\\b");
     private final Path path;
     private final Properties profiles = new Properties();
 
@@ -42,7 +42,7 @@ public final class PlayerMemoryStore {
         profiles.setProperty(key + ".last_seen", Long.toString(System.currentTimeMillis()));
         pruneOldProfiles();
         save();
-        return "style=" + style + ", previous interactions=" + Math.max(0, count - 1);
+        String rememberedTopic = profiles.getProperty(key + ".topic", "unbekannt");\n        return "style=" + style + ", previous interactions=" + Math.max(0, count - 1)\n                + ", remembered topic=" + rememberedTopic;
     }
 
     public synchronized int playerCount() {
@@ -66,7 +66,7 @@ public final class PlayerMemoryStore {
             profiles.remove(base + ".count");
             profiles.remove(base + ".style");
             profiles.remove(base + ".last_seen");
-            profiles.remove(base + ".name");
+            profiles.remove(base + ".name");\n            profiles.remove(base + ".topic");
         }
     }
 
@@ -90,7 +90,7 @@ public final class PlayerMemoryStore {
         return previous == null ? "neutral" : previous;
     }
 
-    private static int parseInt(String value) {
+    private static String detectTopic(String text) {\n        String s = text.toLowerCase(Locale.ROOT);\n        if (COMPETITIVE.matcher(s).find()) return "Minecraft PvP";\n        if (BUILDING.matcher(s).find()) return "Minecraft bauen";\n        if (EXPLORING.matcher(s).find()) return "Minecraft erkunden";\n        if (s.contains("minecraft") || s.contains("server")) return "Minecraft allgemein";\n        return "general";\n    }\n\n    private static int parseInt(String value) {
         try { return Integer.parseInt(value); } catch (NumberFormatException ignored) { return 0; }
     }
     private static long parseLong(String value) {
