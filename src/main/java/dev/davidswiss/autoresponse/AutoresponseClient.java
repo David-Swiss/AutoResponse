@@ -24,10 +24,10 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static ChatAssistant chatAssistant;
     private static ReconnectManager reconnectManager;
     private static OllamaManager ollamaManager;
-    private static DuelManager duelManager;
     private static PollManager pollManager;
     private static volatile long connectionEpoch;
     private static volatile boolean assistantRunning;
+    private static volatile boolean assistantStarting;
 
     @Override
     public void onInitializeClient() {
@@ -42,19 +42,15 @@ public final class AutoresponseClient implements ClientModInitializer {
             chatAssistant = new ChatAssistant(memoryStore, aiClient);
             reconnectManager = new ReconnectManager();
             ollamaManager = new OllamaManager();
-            duelManager = new DuelManager();
             pollManager = new PollManager(FabricLoader.getInstance().getConfigDir().resolve("autoresponse-feedback.properties"));
             AutoresponseKeybinds.register();
 
             ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, chatType, timestamp) -> {
                 if (sender != null && sender.name() != null) {
                     chatAssistant.onPlayerMessage(sender.name(), message.getString());
-                } else {
-                    duelManager.onServerMessage(message.getString());
+                }
                 }
             });
-            ClientReceiveMessageEvents.GAME.register((message, overlay) ->
-                    duelManager.onServerMessage(message.getString()));
 
             ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
                 connectionEpoch++;
@@ -62,11 +58,9 @@ public final class AutoresponseClient implements ClientModInitializer {
                 assistantRunning = false;
                 pollManager.stopSession();
                 reconnectManager.onDisconnect(client);
-                duelManager.onDisconnect();
             });
             ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
                 connectionEpoch++;
-                duelManager.onJoin();
             });
             ClientTickEvents.END_CLIENT_TICK.register(AutoresponseClient::tick);
             LOGGER.info("Autoresponse ready. Press O for settings.");
@@ -91,7 +85,6 @@ public final class AutoresponseClient implements ClientModInitializer {
         }
         reconnectManager.rememberServer(client);
         reconnectManager.tick(client, config.reconnectEnabled());
-        duelManager.tick(client);
     }
 
     public static boolean queueChatMessage(String message) {
@@ -99,26 +92,35 @@ public final class AutoresponseClient implements ClientModInitializer {
     }
 
     public static boolean assistantRunning() { return assistantRunning; }
+    public static boolean assistantStarting() { return assistantStarting; }
 
     public static boolean startAssistant() {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.getConnection() == null || assistantRunning || config == null) return false;
+        if (client.player == null || client.getConnection() == null || assistantRunning || assistantStarting || config == null) return false;
         if (!config.aiEnabled()) {
             updateConfig(new AutoresponseConfig(config.delayEnabled(), config.minimumDelayMillis(),
                     config.maximumDelayMillis(), true, config.respondToEveryMessage(),
                     config.reconnectEnabled(), config.aiEndpoint(), config.aiModel()));
         }
-        assistantRunning = true;
-        pollManager.startSession();
-        queueChatMessage("Hello! How are you?");
-        ensureOllamaReady().exceptionally(error -> {
-            LOGGER.warning("KI konnte beim Start nicht vorbereitet werden: " + error.getMessage());
-            return null;
-        });
+        assistantStarting = true;
+        ensureOllamaReady().whenComplete((ignored, error) -> client.execute(() -> {
+            assistantStarting = false;
+            if (error != null) {
+                assistantRunning = false;
+                LOGGER.warning("KI-Start fehlgeschlagen: " + error.getMessage());
+                return;
+            }
+            if (client.player == null || client.getConnection() == null) return;
+            assistantRunning = true;
+            pollManager.startSession();
+            queueChatMessage("Hello! How are you?");
+            LOGGER.info("KI-Chatassistent gestartet.");
+        }));
         return true;
     }
 
     public static void stopAssistant() {
+        assistantStarting = false;
         assistantRunning = false;
         if (pollManager != null) pollManager.stopSession();
         if (chatDelayQueue != null) chatDelayQueue.clear();
@@ -131,7 +133,6 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static int pendingChatCount() { return chatDelayQueue == null ? 0 : chatDelayQueue.pendingCount(); }
     public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
     public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }
-    public static DuelManager duelManager() { return duelManager; }
     public static PollManager pollManager() { return pollManager; }
     public static void openChatDraft(String message) {
         Minecraft client = Minecraft.getInstance();
