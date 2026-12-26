@@ -1,64 +1,49 @@
-# Autoresponse
+# AutoResponse
 
-Client-side Fabric mod for Minecraft Java 26.4.1 (Java 25).
+Clientseitige Fabric-Mod für Minecraft Java 26.4.1 (Java 25).
 
 ## Funktionen
 
-- Deutsches Einstellungs-GUI mit Taste **O**.
-- Konfigurierbare Schreibverzögerung mit zufälliger Pause und zusätzlicher Längenkomponente.
-- Begrenzte Ausgangswarteschlange; Befehle und mehrzeilige KI-Ausgaben werden nicht als Chat gesendet.
-- Mindest- und Höchstverzögerung direkt im GUI einstellbar; Einstellungen werden gespeichert.
-- Konservative Erkennung üblicher englischer Servermeldungen für Duellstart, Ergebnis, Lobby und Queue-Bestätigung.
-- Chat-Assistent reagiert während eines erkannten Duells auf eingehende Spielernachrichten; außerhalb eines Duells gelten Erwähnungs-/Nachrichten-Einstellungen.
-- Kommunikation bleibt Chat-only: keine Angriffe, Bewegung, Klicks oder sonstige Kampfautomatisierung.
-- Sendet nach einem erkannten Duellende **einmalig** `/queue sword`, aber erst nach einer eindeutigen Servermeldung zur Lobby-Rückkehr.
-- Mehrdeutige Meldungen wie eine allgemeine Erwähnung von „lobby“, „victory“ oder „opponent“ lösen keine Duell-/Requeue-Aktion aus.
-- Nach einem Disconnect wird ein ausstehender Requeue zurückgehalten, bis Reconnect und Lobbybestätigung erfolgt sind; ein veralteter Vorgang läuft nach zehn Minuten ab.
-- KI-Antworten über Ollama; standardmäßig aktiviert. Ollama wird erkannt bzw. gestartet und das konfigurierte Modell bei Bedarf geladen.
-- Fehlgeschlagene Ollama-Starts können erneut versucht werden; Modell-/Endpunktänderungen lösen eine neue Prüfung aus.
-- KI-Antworten aus einer alten Serversitzung werden nach Serverwechsel verworfen.
-- Lokale Profile für bis zu 200 Spieler mit Interaktionsanzahl und grobem Kommunikationsstil; keine vollständigen Chatverläufe.
-- Standardmäßig nur Antworten auf direkte Erwähnungen außerhalb eines Duells; alternativ alle Nachrichten mit Cooldowns und Duplikat-Schutz.
-- KI-Verbindung kann im GUI getestet werden; Spielerprofile können dort gelöscht werden.
-- Optionale Wiederverbindung mit maximal drei Versuchen.
-- GitHub Actions baut die Mod und führt Unit-Tests aus, bevor das JAR als Artefakt hochgeladen wird.
+- Einstellungs-GUI mit Taste **O**.
+- Lokaler KI-Chat-Assistent über Ollama.
+- KI im GUI starten und stoppen; beim erfolgreichen Start wird eine Begrüssung gesendet.
+- Reaktion auf direkte Erwähnungen oder optional auf jede Spielernachricht.
+- Aktive Gespräche können für kurze Zeit mit passenden Rückfragen fortgesetzt werden.
+- Begrenzter Gesprächskontext pro Spieler, Cooldowns und Duplikat-Schutz.
+- Einstellbare Schreibverzögerung mit Minimum und Maximum.
+- KI-Verbindungstest und Ollama-Status im GUI.\n- Auto-updater prüft beim Start GitHub-Releases, lädt neue Versionen automatisch und installiert sie nach dem Schließen des Spiels für den nächsten Start.
+- Lokale Profile für maximal 200 Spieler; keine vollständigen Chatverläufe dauerhaft speichern.
+- Nach fünf KI-Antworten wird eine öffentliche Umfrage gestellt: „Was I helpful? Yes or No?“
+- Umfragen laufen 60 Sekunden; pro Spieler wird je Umfrage höchstens eine Stimme gezählt.
+- Ja-/Nein-Stimmen, Prozentwerte, Gesamtstimmen und letzter Abstimmungszeitpunkt werden gespeichert.
+- Stimmen werden in einer CSV-Datei protokolliert; die Gesamtwerte stehen in einer Properties-Datei
+- Erkennt englische Runden-/Lobby-Meldungen, stellt sich zu Beginn jeder Sword-Runde im Chat auf Englisch vor und sendet nach bestätigtem Rundenende automatisch einmal `/queue Sword`..
 
-## Lokale KI einrichten
+## Lokale KI
 
-Die Mod enthält weder das Ollama-Programm noch das KI-Modell. **Ollama muss einmalig separat installiert sein.** Danach startet Autoresponse den lokalen Ollama-Dienst automatisch, prüft das Modell und lädt `qwen2.5:3b` bei Bedarf herunter.
+Ollama muss einmalig separat installiert sein. Danach versucht AutoResponse, den lokalen Dienst zu starten und das Modell bei Bedarf zu laden.
 
-- Endpunkt: `http://127.0.0.1:11434/api/chat`
-- Modell: `qwen2.5:3b`
+- API: `http://127.0.0.1:11434/api/chat`
+- Standardmodell: `qwen2.5:3b`
 
-Der erste Modell-Download benötigt Internet und kann mehrere Minuten dauern. Der Dienst wird ausschließlich lokal angesprochen; Chatnachrichten werden nicht an einen externen Anbieter übertragen.
+Die Mod verwendet den lokalen Ollama-Endpunkt und sendet Chatnachrichten nicht an einen externen KI-Anbieter.
 
-## Spielergedächtnis
+## Dateien
 
-Profile liegen in `config/autoresponse-players.properties`. Gespeichert werden Spielername, Interaktionsanzahl, letzter Kontakt und ein grober Kommunikationsstil. Es werden keine vollständigen Chatverläufe gespeichert. Maximal 200 Profile. Im GUI kann der Profilspeicher geleert werden.
-
-## Duell-Erkennung und Requeue
-
-Die Erkennung verwendet bewusst konservative, englische Formulierungen. Nach einem eindeutigen Ergebnis wartet die Mod auf eine eindeutige Lobbymeldung und sendet anschließend genau einen `/queue sword`-Befehl. Danach wartet sie maximal 15 Sekunden auf eine Queue-Bestätigung und sendet nicht automatisch erneut.
-
-Server können andere Texte verwenden. Falls der Trainingsserver andere Start-, Ergebnis-, Lobby- oder Queue-Meldungen ausgibt, müssen die Muster in `DuelMessageClassifier.java` ergänzt werden. Der erfolgreiche CI-Build und die Unit-Tests ersetzen keinen vollständigen Ingame-Test auf dem Zielserver.
-
-## Wiederverbindung
-
-Die Funktion ist standardmäßig ausgeschaltet. Nach einem Disconnect wartet Autoresponse fünf Sekunden und versucht bis zu dreimal, den zuletzt bekannten Server zu erreichen. Server-Zugriffsbeschränkungen oder Bans werden nicht umgangen.
-
-## Grenzen
-
-- Die Mod spielt keine Duelle und führt keine Kampfaktionen aus; sie kommuniziert ausschließlich im Chat.
-- Ollama muss einmalig installiert sein; die Mod installiert keine ausführbaren Programme auf dem PC.
-- Die Servermeldungsmuster sind generisch. Für einen vollständig zuverlässigen Betrieb auf einem konkreten Server müssen dessen exakte Chatmeldungen bekannt sein.
-- Ein CI-Build bestätigt die Kompilierung und Unit-Tests, ersetzt aber keinen vollständigen Ingame-Test auf dem Zielserver.
+Im Minecraft-Konfigurationsordner:
+- `autoresponse.properties`: Einstellungen
+- `autoresponse-feedback.properties`: gespeicherte Umfrage-Summen und Zeitpunkte
+- `autoresponse-feedback-votes.csv`: einzelne Stimmen mit Zeitstempel und Antwort
+- `autoresponse-players.properties`: begrenzte Spielerprofile
 
 ## Build
 
 Java 25 und Gradle 9.9.0:
 
 ```sh
-gradle test build
+gradle clean test build
 ```
 
-Das JAR wird unter `build/libs/` erstellt. GitHub Actions stellt das JAR als Workflow-Artefakt bereit.
+GitHub Actions führt Tests aus und lädt das JAR nach erfolgreichem Build als Artefakt hoch. Versionierte Tags wie `v0.1.1` erzeugen zusätzlich ein GitHub Release mit `autoresponse-0.1.1.jar`, das der Auto-updater verwendet.
+
+AutoResponse automatisiert den Chat-Assistenten und den erneuten Sword-Queue-Beitritt nach einer erkannten Runde. Es führt keine Kampfaktionen, Bewegungen oder Angriffe aus. Die Erkennung der Servermeldungen ist serverabhängig und muss im Spiel geprüft werden. Sämtliche KI-Nachrichten und Runden-Ankündigungen erfolgen auf Englisch.

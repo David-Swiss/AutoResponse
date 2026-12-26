@@ -6,9 +6,12 @@ import java.util.Queue;
 import java.util.SplittableRandom;
 import java.util.function.Consumer;
 
-/** Serializes outgoing assistant messages and applies a configurable, varied delay. */
+/** Serializes outgoing assistant messages and applies a configurable, varied typing/pause delay. */
 public final class ChatDelayQueue {
     private static final int MAX_PENDING_MESSAGES = 8;
+    private static final long MAX_LENGTH_DELAY_MILLIS = 2_200L;
+    private static final int LENGTH_DELAY_PER_CHARACTER_MILLIS = 25;
+
     private final Queue<ScheduledMessage> messages = new ArrayDeque<>();
     private final SplittableRandom random = new SplittableRandom();
     private long minimumDelayMillis;
@@ -37,8 +40,11 @@ public final class ChatDelayQueue {
         long baseDelay = minimumDelayMillis == maximumDelayMillis
                 ? minimumDelayMillis
                 : random.nextLong(minimumDelayMillis, maximumDelayMillis + 1L);
+        // Longer replies take longer to type. This delay is also the quiet pause
+        // between consecutive outgoing assistant messages.
         long lengthDelay = minimumDelayMillis == 0L && maximumDelayMillis == 0L
-                ? 0L : Math.min(1800L, normalized.length() * 18L);
+                ? 0L : Math.min(MAX_LENGTH_DELAY_MILLIS,
+                        (long) normalized.length() * LENGTH_DELAY_PER_CHARACTER_MILLIS);
         long scheduledAt = Math.max(nowMillis, nextAvailableAt) + baseDelay + lengthDelay;
         messages.add(new ScheduledMessage(normalized, scheduledAt));
         nextAvailableAt = scheduledAt;

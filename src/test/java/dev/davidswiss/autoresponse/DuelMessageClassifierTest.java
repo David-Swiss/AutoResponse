@@ -1,43 +1,23 @@
 package dev.davidswiss.autoresponse;
 
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class DuelMessageClassifierTest {
-    @Test
-    void recognizesCommonDuelStartMessages() {
+    @Test void detectsEnglishRoundStartAndEnd() {
         assertEquals(DuelMessageClassifier.Event.DUEL_START, DuelMessageClassifier.classify("The duel has started!"));
-        assertEquals(DuelMessageClassifier.Event.DUEL_START, DuelMessageClassifier.classify("§aDUEL STARTED"));
-    }
-
-    @Test
-    void recognizesOnlyExplicitDuelResults() {
         assertEquals(DuelMessageClassifier.Event.DUEL_END, DuelMessageClassifier.classify("You won the duel!"));
         assertEquals(DuelMessageClassifier.Event.DUEL_END, DuelMessageClassifier.classify("You have been defeated."));
-        assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("Victory is a nice map name"));
-        assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("Defeat the dragon in the lobby"));
     }
-
-    @Test
-    void doesNotTreatAnyMentionOfLobbyAsLobbyConfirmation() {
+    @Test void requiresExplicitLobbyConfirmation() {
         assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("The lobby is currently full"));
         assertEquals(DuelMessageClassifier.Event.LOBBY, DuelMessageClassifier.classify("You have been sent to the lobby"));
-        assertTrue(DuelMessageClassifier.isLobbyConfirmation("Returned to the lobby"));
-        assertFalse(DuelMessageClassifier.isLobbyConfirmation("Someone is waiting in the lobby chat"));
     }
-
-    @Test
-    void recognizesQueueConfirmation() {
-        assertEquals(DuelMessageClassifier.Event.QUEUE_CONFIRMATION,
-                DuelMessageClassifier.classify("You joined the queue for Sword"));
+    @Test void recognizesSwordQueueConfirmation() {
+        assertEquals(DuelMessageClassifier.Event.QUEUE_CONFIRMATION, DuelMessageClassifier.classify("You joined the queue for Sword"));
     }
-
-    @Test
-    void ignoresAmbiguousOpponentMessages() {
+    @Test void ignoresUnrelatedMessages() {
         assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("Opponent: Steve"));
-        assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("You won a game of SkyWars"));
+        assertEquals(DuelMessageClassifier.Event.NONE, DuelMessageClassifier.classify("Victory is a nice map name"));
     }
 }

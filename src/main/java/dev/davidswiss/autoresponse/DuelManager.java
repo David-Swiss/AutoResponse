@@ -2,45 +2,35 @@ package dev.davidswiss.autoresponse;
 
 import net.minecraft.client.Minecraft;
 
-/**
- * Chat-only duel state machine. It never controls movement, attacks, or other
- * gameplay actions. A single requeue is sent only after an explicit lobby
- * confirmation; ambiguous messages never trigger a queue command.
- */
+/** Announces the assistant at round start and requeues Sword after a confirmed lobby return. */
 public final class DuelManager {
-    private static final long QUEUE_DELAY_MS = 1_500L;
-    private static final long QUEUE_CONFIRMATION_TIMEOUT_MS = 15_000L;
-    private static final long PENDING_REQUEUE_TIMEOUT_MS = 10 * 60_000L;
-
-    private boolean active;
-    private boolean pendingRequeue;
-    private boolean lobbyConfirmed;
-    private boolean waitingQueueConfirmation;
-    private long queueAt;
-    private long pendingSince;
-    private long queueConfirmationDeadline;
-    private String status = "Warte auf Duell";
+    private static final long QUEUE_DELAY_MS = 1500L;
+    private static final long CONFIRMATION_TIMEOUT_MS = 15000L;
+    private static final long PENDING_TIMEOUT_MS = 10 * 60_000L;
+    private boolean active, pendingRequeue, lobbyConfirmed, waitingQueueConfirmation;
+    private long queueAt, pendingSince, confirmationDeadline;
+    private String status = "Waiting for a round";
 
     public synchronized void onServerMessage(String rawMessage) {
         DuelMessageClassifier.Event event = DuelMessageClassifier.classify(rawMessage);
         if (event == DuelMessageClassifier.Event.NONE) return;
-
         if (event == DuelMessageClassifier.Event.QUEUE_CONFIRMATION && waitingQueueConfirmation) {
             waitingQueueConfirmation = false;
-            status = "Warteschlange bestätigt";
+            status = "Sword queue confirmed";
             return;
         }
-
         if (event == DuelMessageClassifier.Event.DUEL_START) {
-            active = true;
-            pendingRequeue = false;
-            lobbyConfirmed = false;
-            waitingQueueConfirmation = false;
-            status = "Duell aktiv · Chat-Modus";
-            AutoresponseClient.LOGGER.info("Duell erkannt; Chat-Assistent aktiviert.");
+            if (!active) {
+                active = true;
+                pendingRequeue = false;
+                lobbyConfirmed = false;
+                waitingQueueConfirmation = false;
+                status = "Round active";
+                AutoresponseClient.queueChatMessage("Hi! I'm AutoResponse, a local AI chat assistant. I answer players' questions, explain things, and can keep a friendly conversation going. I'm powered by a local Ollama model. Just mention me or ask a question if you need help!");
+                AutoresponseClient.LOGGER.info("Round start detected; English introduction queued.");
+            }
             return;
         }
-
         if (active && event == DuelMessageClassifier.Event.DUEL_END) {
             active = false;
             pendingRequeue = true;
@@ -48,75 +38,65 @@ public final class DuelManager {
             pendingSince = System.currentTimeMillis();
             queueAt = pendingSince + QUEUE_DELAY_MS;
             waitingQueueConfirmation = false;
-            status = lobbyConfirmed ? "Ergebnis erkannt · Requeue wartet" : "Ergebnis erkannt · warte auf Lobby";
-            AutoresponseClient.LOGGER.info("Duellende erkannt; warte auf eindeutige Server-Lobbybestätigung.");
+            status = lobbyConfirmed ? "Round ended; requeue pending" : "Round ended; waiting for lobby";
             return;
         }
-
         if (pendingRequeue && event == DuelMessageClassifier.Event.LOBBY) {
             lobbyConfirmed = true;
             queueAt = System.currentTimeMillis() + QUEUE_DELAY_MS;
-            status = "Lobby bestätigt · Requeue vorbereitet";
+            status = "Lobby confirmed; preparing Sword queue";
         }
     }
 
     public synchronized void onDisconnect() {
         if (waitingQueueConfirmation) {
-            active = false;
             pendingRequeue = false;
             lobbyConfirmed = false;
             waitingQueueConfirmation = false;
-            status = "Getrennt nach Queue · kein automatischer Doppelversuch";
-            return;
-        }
-        if (active || pendingRequeue) {
+            active = false;
+            status = "Disconnected after queue; no duplicate retry";
+        } else if (active || pendingRequeue) {
             active = false;
             pendingRequeue = true;
             lobbyConfirmed = false;
             pendingSince = System.currentTimeMillis();
-            status = "Getrennt · warte auf Reconnect und Lobby";
+            status = "Disconnected; waiting for reconnect and lobby confirmation";
         } else {
             active = false;
-            status = "Getrennt";
+            status = "Disconnected";
         }
     }
 
     public synchronized void onJoin() {
-        if (pendingRequeue) {
-            lobbyConfirmed = false;
-            status = "Verbunden · warte auf Lobbybestätigung";
-        } else {
-            status = "Verbunden · warte auf Duell";
-        }
+        lobbyConfirmed = false;
+        status = pendingRequeue ? "Reconnected; waiting for lobby confirmation" : "Connected; waiting for round";
     }
 
     public synchronized void tick(Minecraft client) {
         long now = System.currentTimeMillis();
-        if (pendingRequeue && now - pendingSince > PENDING_REQUEUE_TIMEOUT_MS) {
+        if (pendingRequeue && now - pendingSince > PENDING_TIMEOUT_MS) {
             pendingRequeue = false;
             lobbyConfirmed = false;
-            status = "Requeue abgelaufen · warte auf neues Duell";
+            status = "Requeue expired; waiting for next round";
         }
-        if (waitingQueueConfirmation && now > queueConfirmationDeadline) {
+        if (waitingQueueConfirmation && now > confirmationDeadline) {
             waitingQueueConfirmation = false;
-            status = "Queue gesendet · keine Bestätigung erhalten";
+            status = "Queue sent; no confirmation received";
         }
-        if (!pendingRequeue || !lobbyConfirmed || waitingQueueConfirmation
-                || client.getConnection() == null || now < queueAt) return;
-
+        if (!pendingRequeue || !lobbyConfirmed || waitingQueueConfirmation || client.getConnection() == null || now < queueAt) return;
         try {
-            client.getConnection().sendCommand("queue sword");
+            client.getConnection().sendCommand("queue Sword");
             pendingRequeue = false;
             lobbyConfirmed = false;
             waitingQueueConfirmation = true;
-            queueConfirmationDeadline = now + QUEUE_CONFIRMATION_TIMEOUT_MS;
-            status = "/queue sword gesendet · warte auf Bestätigung";
-            AutoresponseClient.LOGGER.info("Einmalig /queue sword gesendet.");
+            confirmationDeadline = now + CONFIRMATION_TIMEOUT_MS;
+            status = "/queue Sword sent; waiting for confirmation";
+            AutoresponseClient.LOGGER.info("Automatically sent /queue Sword after confirmed round end.");
         } catch (RuntimeException exception) {
             pendingRequeue = false;
             lobbyConfirmed = false;
-            status = "Queue-Befehl fehlgeschlagen";
-            AutoresponseClient.LOGGER.warning("Sword-Requeue fehlgeschlagen: " + exception.getMessage());
+            status = "Sword queue command failed";
+            AutoresponseClient.LOGGER.warning("Automatic Sword requeue failed: " + exception.getMessage());
         }
     }
 

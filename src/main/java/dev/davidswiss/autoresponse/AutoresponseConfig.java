@@ -33,19 +33,35 @@ public record AutoresponseConfig(
         } else {
             Files.createDirectories(path.getParent());
         }
-        long min = clamp(readLong(p, "schreibverzoegerung.minimum_ms", 900), 0, 60_000);
-        long max = clamp(readLong(p, "schreibverzoegerung.maximum_ms", 2200), min, 120_000);
-        // One-time migration: enable the built-in Ollama workflow for existing installs.
-        // A later explicit GUI opt-out is preserved because the migration marker is saved.
+
+        // Give existing installations the improved pause once, without overriding
+        // any delay values the user changes afterwards in the GUI.
+        if (!p.containsKey("chat.typing_delay.migrated")) {
+            p.setProperty("schreibverzoegerung.aktiv", "true");
+            p.setProperty("schreibverzoegerung.minimum_ms", "2200");
+            p.setProperty("schreibverzoegerung.maximum_ms", "3800");
+            p.setProperty("chat.typing_delay.migrated", "true");
+        }
+
+        long min = clamp(readLong(p, "schreibverzoegerung.minimum_ms", 2200), 0, 60_000);
+        long max = clamp(readLong(p, "schreibverzoegerung.maximum_ms", 3800), min, 120_000);
+
         if (!p.containsKey("ollama.autostart.migrated")) {
             p.setProperty("ki.aktiv", "true");
             p.setProperty("ollama.autostart.migrated", "true");
         }
+        // Older versions only answered when explicitly mentioned. Migrate once to
+        // automatic replies, while preserving a later user choice in the GUI.
+        if (!p.containsKey("chat.auto_reply.migrated")) {
+            p.setProperty("ki.alle_nachrichten", "true");
+            p.setProperty("chat.auto_reply.migrated", "true");
+        }
+
         AutoresponseConfig config = new AutoresponseConfig(
                 Boolean.parseBoolean(p.getProperty("schreibverzoegerung.aktiv", "true")),
                 min, max,
                 Boolean.parseBoolean(p.getProperty("ki.aktiv", "true")),
-                Boolean.parseBoolean(p.getProperty("ki.alle_nachrichten", "false")),
+                Boolean.parseBoolean(p.getProperty("ki.alle_nachrichten", "true")),
                 Boolean.parseBoolean(p.getProperty("verbindung.automatisch_wiederherstellen", "false")),
                 p.getProperty("ki.endpoint", "http://127.0.0.1:11434/api/chat"),
                 p.getProperty("ki.modell", "qwen2.5:3b")
@@ -61,6 +77,8 @@ public record AutoresponseConfig(
         p.setProperty("schreibverzoegerung.maximum_ms", Long.toString(maximumDelayMillis));
         p.setProperty("ki.aktiv", Boolean.toString(aiEnabled));
         p.setProperty("ollama.autostart.migrated", "true");
+        p.setProperty("chat.auto_reply.migrated", "true");
+        p.setProperty("chat.typing_delay.migrated", "true");
         p.setProperty("ki.alle_nachrichten", Boolean.toString(respondToEveryMessage));
         p.setProperty("ki.endpoint", aiEndpoint);
         p.setProperty("ki.modell", aiModel);
