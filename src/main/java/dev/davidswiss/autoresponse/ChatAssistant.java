@@ -67,7 +67,7 @@ public final class ChatAssistant {
         if (now < globalCooldownUntil
                 || now - playerCooldowns.getOrDefault(normalizedSender, 0L) < PLAYER_COOLDOWN_MS) return;
 
-        status = "Generating reply for " + sender;\n        status = "Generating reply for " + sender;
+        status = "Generating reply for " + sender;
         globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
         playerCooldowns.put(normalizedSender, now);
         long responseSession = AutoresponseClient.sessionEpoch();
