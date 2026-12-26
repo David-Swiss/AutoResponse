@@ -14,7 +14,9 @@ public final class ChatAssistant {
     private static final long DUEL_PLAYER_COOLDOWN_MS = 8_000L;
     private static final long GLOBAL_COOLDOWN_MS = 5_000L;
     private static final long DUPLICATE_WINDOW_MS = 45_000L;
+    private static final long CONVERSATION_WINDOW_MS = 90_000L;
     private static final int MAX_HISTORY_ITEMS = 10;
+    private static final int MAX_TRACKED_PLAYERS = 200;
 
     private final PlayerMemoryStore memory;
     private final LocalAiClient ai;
@@ -52,8 +54,14 @@ public final class ChatAssistant {
         long now = System.currentTimeMillis();
         boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
         boolean conversationActive = activeConversationsUntil.getOrDefault(normalizedSender, 0L) > now;
-        if (mentioned || conversationActive || AutoresponseClient.assistantRunning()) {
-            activeConversationsUntil.put(normalizedSender, now + 90_000L);
+
+        // Outside an active duel, respect the GUI switch: mention-only by default,
+        // or all public messages when the user explicitly enables that option.
+        boolean shouldRespond = duelActive || config.respondToEveryMessage() || mentioned || conversationActive;
+        if (!shouldRespond) return;
+
+        if (mentioned || conversationActive) {
+            activeConversationsUntil.put(normalizedSender, now + CONVERSATION_WINDOW_MS);
         }
 
         String profile = memory.observe(sender, clean);
@@ -76,6 +84,7 @@ public final class ChatAssistant {
             history.addLast("Player: " + clean);
             while (history.size() > MAX_HISTORY_ITEMS) history.removeFirst();
         }
+        trimPlayerState();
 
         AutoresponseClient.ensureOllamaReady().thenCompose(ignored ->
                 ai.generate(config.aiEndpoint(), config.aiModel(), sender,
@@ -84,12 +93,13 @@ public final class ChatAssistant {
                 .thenAccept(reply -> {
                     if (reply == null || reply.isBlank()
                             || AutoresponseClient.sessionEpoch() != responseSession
-                            || Minecraft.getInstance().getConnection() == null) return;
+                            || Minecraft.getInstance().getConnection() == null
+                            || !AutoresponseClient.assistantRunning()) return;
                     synchronized (history) {
                         history.addLast("AI: " + reply);
                         while (history.size() > MAX_HISTORY_ITEMS) history.removeFirst();
                     }
-                    if (!AutoresponseClient.assistantRunning()) return;
+                    activeConversationsUntil.put(normalizedSender, System.currentTimeMillis() + CONVERSATION_WINDOW_MS);
                     AutoresponseClient.queueChatMessage(reply);
                     if (feedback != null && feedback.onAiReply()) {
                         AutoresponseClient.queueChatMessage(feedback.pollMessage());
@@ -99,6 +109,18 @@ public final class ChatAssistant {
                     AutoresponseClient.LOGGER.warning("KI-Antwort fehlgeschlagen: " + error.getMessage());
                     return null;
                 });
+    }
+
+    private void trimPlayerState() {
+        if (conversations.size() <= MAX_TRACKED_PLAYERS) return;
+        String oldest = conversations.keySet().stream()
+                .filter(key -> !activeConversationsUntil.containsKey(key))
+                .findFirst().orElse(null);
+        if (oldest != null) {
+            conversations.remove(oldest);
+            playerCooldowns.remove(oldest);
+            activeConversationsUntil.remove(oldest);
+        }
     }
 
     private static boolean containsMention(String text, String term) {
