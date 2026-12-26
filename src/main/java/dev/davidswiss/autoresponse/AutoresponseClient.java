@@ -147,7 +147,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     public static int playerProfileCount() { return memoryStore == null ? 0 : memoryStore.playerCount(); }
     public static int pendingChatCount() { return chatDelayQueue == null ? 0 : chatDelayQueue.pendingCount(); }
     public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
-    public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }
+    public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }\n    public static String chatAssistantStatus() { return chatAssistant == null ? "Chat-KI nicht initialisiert" : chatAssistant.status(); }
     public static PollManager pollManager() { return pollManager; }
     public static DuelManager duelManager() { return duelManager; }
     public static void openChatDraft(String message) {
