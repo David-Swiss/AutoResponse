@@ -134,7 +134,6 @@ public final class AutoresponseScreen extends Screen {
             boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= viewportBottom();
             button.setY(fullyVisible ? y : -100);
             button.active = fullyVisible;
-            button.visible = fullyVisible;
         }
     }
 
