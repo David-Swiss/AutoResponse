@@ -18,7 +18,7 @@ public final class AutoresponseScreen extends Screen {
     private final Screen parent;
     private final List<Button> scrollButtons = new ArrayList<>();
     private Button delayButton, aiButton, allMessagesButton, reconnectButton, startButton;
-    private Button minValue, maxValue, testAiButton, profilesButton, statusButton, pollStatsButton, pollTimeButton, pollAnswersButton;
+    private Button minValue, maxValue, testAiButton, profilesButton, statusButton, pollStatsButton, pollTimeButton, pollAnswersButton, updaterButton;
     private long lastStatusRefresh;
     private int scrollOffset;
     private int maxScroll;
@@ -102,7 +102,7 @@ public final class AutoresponseScreen extends Screen {
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
         pollAnswersButton = addScrollButton(Button.builder(pollAnswersText(), b -> {})
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
-        addScrollButton(Button.builder(Component.literal("Schließen"), b -> onClose())
+        updaterButton = addScrollButton(Button.builder(updaterText(), b -> AutoresponseClient.checkForUpdates())\n                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());\n        addScrollButton(Button.builder(Component.literal("Schließen"), b -> onClose())
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
 
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
@@ -214,7 +214,7 @@ public final class AutoresponseScreen extends Screen {
         if (pollStatsButton != null) pollStatsButton.setMessage(pollStatsText());
         if (pollTimeButton != null) pollTimeButton.setMessage(pollTimeText());
         if (pollAnswersButton != null) pollAnswersButton.setMessage(pollAnswersText());
-        if (startButton != null) startButton.setMessage(startText());
+        if (startButton != null) startButton.setMessage(startText());\n        if (updaterButton != null) updaterButton.setMessage(updaterText());
     }
 
     private static Component statusText() {
@@ -247,7 +247,7 @@ public final class AutoresponseScreen extends Screen {
         return Component.literal("Recent answers: " + (manager == null ? "—" : manager.recentVotesSummary()));
     }
 
-    private static Component startText() {
+    private static Component updaterText() {\n        return Component.literal("Auto-updater: " + AutoresponseClient.updaterStatus());\n    }\n\n    private static Component startText() {
         return Component.literal(AutoresponseClient.assistantStarting() ? "KI STARTET ..." : AutoresponseClient.assistantRunning() ? "KI STOPPEN" : "KI STARTEN");
     }
 
