@@ -1,7 +1,7 @@
 package dev.davidswiss.autoresponse;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;\nimport net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -93,7 +93,7 @@ public final class AutoresponseScreen extends Screen {
             }
             refreshStatus();
         }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
-        pollStatsButton = addScrollButton(Button.builder(pollStatsText(), b ->\n                Minecraft.getInstance().setScreenAndShow(new PollStatsScreen(this)))
+        pollStatsButton = addScrollButton(Button.builder(pollStatsText(), b -> {})
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
         pollTimeButton = addScrollButton(Button.builder(pollTimeText(), b -> {})
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
@@ -138,8 +138,8 @@ public final class AutoresponseScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
         if (maxScroll > 0) {
             int trackX = width - 12;
             int trackTop = VIEW_TOP;
@@ -235,11 +235,11 @@ public final class AutoresponseScreen extends Screen {
 
     private static Component pollTimeText() {
         PollManager manager = AutoresponseClient.pollManager();
-        return Component.literal("Letzte Stimme: " + (manager == null || manager.totalVotes() == 0 ? "keine" : manager.lastVoteTime()));
+        return Component.literal("Letzte Antwort: " + (manager == null ? "—" : manager.lastVoteTime()));
     }
 
     private static Component startText() {
-        if (AutoresponseClient.assistantStarting()) return Component.literal("KI STARTET ...");\n        return Component.literal(AutoresponseClient.assistantRunning() ? "KI STOPPEN" : "KI STARTEN");
+        return Component.literal(AutoresponseClient.assistantRunning() ? "KI STOPPEN" : "KI STARTEN");
     }
 
     private static Component profileQueueText() {
