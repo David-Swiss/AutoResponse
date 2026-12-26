@@ -86,8 +86,8 @@ public final class ChatAssistant {
                         while (history.size() > MAX_HISTORY_ITEMS) history.removeFirst();
                     }
                     if (!AutoresponseClient.assistantRunning()) return;
-                    AutoresponseClient.queueChatMessage(reply);
-                    if (feedback != null && feedback.onAiReply()) {
+                    boolean queued = AutoresponseClient.queueChatMessage(reply);
+                    if (queued && feedback != null && feedback.onAiReply()) {
                         AutoresponseClient.queueChatMessage(feedback.pollMessage());
                     }
                 })
