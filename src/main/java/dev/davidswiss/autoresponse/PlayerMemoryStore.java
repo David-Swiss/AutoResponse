@@ -3,9 +3,9 @@ package dev.davidswiss.autoresponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.Properties;
@@ -16,16 +16,23 @@ public final class PlayerMemoryStore {
     private static final int MAX_PROFILES = 200;
     private static final Pattern FRIENDLY = Pattern.compile("\\b(gg|nice|thanks|thank you|please|hello|hey|hi)\\b");
     private static final Pattern TOXIC = Pattern.compile("\\b(ez|noob|trash|bad|cope|stupid|idiot)\\b");
-    private static final Pattern COMPETITIVE = Pattern.compile("\\b(duel|fight|rank|win|lose|queue|combo)\\b");\n    private static final Pattern BUILDING = Pattern.compile("\\b(build|base|house|farm|redstone)\\b");\n    private static final Pattern EXPLORING = Pattern.compile("\\b(map|biome|explore|cave|village)\\b");
+    private static final Pattern COMPETITIVE = Pattern.compile("\\b(duel|fight|rank|win|lose|queue|combo)\\b");
+    private static final Pattern BUILDING = Pattern.compile("\\b(build|base|house|farm|redstone)\\b");
+    private static final Pattern EXPLORING = Pattern.compile("\\b(map|biome|explore|cave|village)\\b");
+
     private final Path path;
     private final Properties profiles = new Properties();
 
-    public PlayerMemoryStore(Path path) { this.path = path; }
+    public PlayerMemoryStore(Path path) {
+        this.path = path;
+    }
 
     public synchronized void load() throws IOException {
         if (Files.exists(path)) {
-            try (InputStream in = Files.newInputStream(path)) { profiles.load(in); }
-        } else {
+            try (InputStream in = Files.newInputStream(path)) {
+                profiles.load(in);
+            }
+        } else if (path.getParent() != null) {
             Files.createDirectories(path.getParent());
         }
         pruneOldProfiles();
@@ -36,13 +43,19 @@ public final class PlayerMemoryStore {
         int count = Math.max(0, parseInt(profiles.getProperty(key + ".count", "0"))) + 1;
         String oldStyle = profiles.getProperty(key + ".style", "neutral");
         String style = classify(message, oldStyle);
+        String topic = detectTopic(message);
+
         profiles.setProperty(key + ".name", player);
         profiles.setProperty(key + ".count", Integer.toString(count));
         profiles.setProperty(key + ".style", style);
         profiles.setProperty(key + ".last_seen", Long.toString(System.currentTimeMillis()));
+        if (!"general".equals(topic)) profiles.setProperty(key + ".topic", topic);
+
         pruneOldProfiles();
         save();
-        String rememberedTopic = profiles.getProperty(key + ".topic", "unbekannt");\n        return "style=" + style + ", previous interactions=" + Math.max(0, count - 1)\n                + ", remembered topic=" + rememberedTopic;
+        String rememberedTopic = profiles.getProperty(key + ".topic", "unbekannt");
+        return "style=" + style + ", previous interactions=" + Math.max(0, count - 1)
+                + ", remembered topic=" + rememberedTopic;
     }
 
     public synchronized int playerCount() {
@@ -66,15 +79,16 @@ public final class PlayerMemoryStore {
             profiles.remove(base + ".count");
             profiles.remove(base + ".style");
             profiles.remove(base + ".last_seen");
-            profiles.remove(base + ".name");\n            profiles.remove(base + ".topic");
+            profiles.remove(base + ".name");
+            profiles.remove(base + ".topic");
         }
     }
 
     private void save() {
         try {
-            Files.createDirectories(path.getParent());
+            if (path.getParent() != null) Files.createDirectories(path.getParent());
             try (OutputStream out = Files.newOutputStream(path)) {
-                profiles.store(out, "Autoresponse - lokale Profile; maximal 200, keine Chatverlaeufe");
+                profiles.store(out, "AutoResponse - lokale Profile; maximal 200, keine Chatverlaeufe");
             }
         } catch (IOException exception) {
             AutoresponseClient.LOGGER.warning("Spielerprofil konnte nicht gespeichert werden: " + exception.getMessage());
@@ -90,13 +104,27 @@ public final class PlayerMemoryStore {
         return previous == null ? "neutral" : previous;
     }
 
-    private static String detectTopic(String text) {\n        String s = text.toLowerCase(Locale.ROOT);\n        if (COMPETITIVE.matcher(s).find()) return "Minecraft PvP";\n        if (BUILDING.matcher(s).find()) return "Minecraft bauen";\n        if (EXPLORING.matcher(s).find()) return "Minecraft erkunden";\n        if (s.contains("minecraft") || s.contains("server")) return "Minecraft allgemein";\n        return "general";\n    }\n\n    private static int parseInt(String value) {
-        try { return Integer.parseInt(value); } catch (NumberFormatException ignored) { return 0; }
+    private static String detectTopic(String text) {
+        String s = text.toLowerCase(Locale.ROOT);
+        if (COMPETITIVE.matcher(s).find()) return "Minecraft PvP";
+        if (BUILDING.matcher(s).find()) return "Minecraft bauen";
+        if (EXPLORING.matcher(s).find()) return "Minecraft erkunden";
+        if (s.contains("minecraft") || s.contains("server")) return "Minecraft allgemein";
+        return "general";
     }
+
+    private static int parseInt(String value) {
+        try { return Integer.parseInt(value); }
+        catch (NumberFormatException ignored) { return 0; }
+    }
+
     private static long parseLong(String value) {
-        try { return Long.parseLong(value); } catch (NumberFormatException ignored) { return 0L; }
+        try { return Long.parseLong(value); }
+        catch (NumberFormatException ignored) { return 0L; }
     }
+
     private static String encode(String value) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 }
