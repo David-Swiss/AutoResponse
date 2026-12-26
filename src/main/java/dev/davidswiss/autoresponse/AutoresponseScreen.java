@@ -13,7 +13,7 @@ public final class AutoresponseScreen extends Screen {
     private static final int BUTTON_HEIGHT = 20;
     private static final int ROW_STEP = 24;
     private static final int VIEW_TOP = 38;
-    private static final int VIEW_BOTTOM_MARGIN = 30;
+    private static final int VIEW_BOTTOM_MARGIN = 110;\n    private static final int MAX_VIEWPORT_HEIGHT = 360;
 
     private final Screen parent;
     private final List<Button> scrollButtons = new ArrayList<>();
@@ -118,7 +118,7 @@ public final class AutoresponseScreen extends Screen {
     }
 
     private void updateScrollLayout() {
-        int viewportHeight = Math.max(0, height - VIEW_TOP - VIEW_BOTTOM_MARGIN);
+        int viewportHeight = Math.max(0, Math.min(MAX_VIEWPORT_HEIGHT, height - VIEW_TOP - VIEW_BOTTOM_MARGIN));
         int contentHeight = scrollButtons.size() * ROW_STEP - (ROW_STEP - BUTTON_HEIGHT);
         maxScroll = Math.max(0, contentHeight - viewportHeight);
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
@@ -126,7 +126,7 @@ public final class AutoresponseScreen extends Screen {
         for (int i = 0; i < scrollButtons.size(); i++) {
             Button button = scrollButtons.get(i);
             int y = VIEW_TOP + i * ROW_STEP - scrollOffset;
-            boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= height - VIEW_BOTTOM_MARGIN;
+            int viewportBottom = VIEW_TOP + viewportHeight;\n            boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= viewportBottom;
             button.setY(fullyVisible ? y : -100);
             button.active = fullyVisible;
         }
@@ -149,7 +149,7 @@ public final class AutoresponseScreen extends Screen {
         if (maxScroll > 0) {
             int trackX = width - 12;
             int trackTop = VIEW_TOP;
-            int trackBottom = height - VIEW_BOTTOM_MARGIN;
+            int trackBottom = VIEW_TOP + Math.max(0, Math.min(MAX_VIEWPORT_HEIGHT, height - VIEW_TOP - VIEW_BOTTOM_MARGIN));
             int trackHeight = Math.max(1, trackBottom - trackTop);
             int thumbHeight = Math.max(18, trackHeight * trackHeight / (trackHeight + maxScroll));
             int thumbY = trackTop + (trackHeight - thumbHeight) * scrollOffset / maxScroll;
@@ -227,7 +227,7 @@ public final class AutoresponseScreen extends Screen {
         else if (ai.contains("gestartet") || ai.contains("vorbereitet")) ai = "startet";
         else if (ai.contains("nicht bereit")) ai = "Fehler";
         else ai = "wartet";
-        return Component.literal("Lokale KI: " + ai);
+        String chat = AutoresponseClient.chatAssistantStatus();\n        if (chat.length() > 42) chat = chat.substring(0, 39) + "...";\n        return Component.literal("Ollama: " + ai + " · " + chat);
     }
 
     private static Component pollStatsText() {
