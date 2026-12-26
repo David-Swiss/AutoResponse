@@ -33,8 +33,18 @@ public record AutoresponseConfig(
         } else {
             Files.createDirectories(path.getParent());
         }
-        long min = clamp(readLong(p, "schreibverzoegerung.minimum_ms", 900), 0, 60_000);
-        long max = clamp(readLong(p, "schreibverzoegerung.maximum_ms", 2200), min, 120_000);
+
+        // Give existing installations the improved pause once, without overriding
+        // any delay values the user changes afterwards in the GUI.
+        if (!p.containsKey("chat.typing_delay.migrated")) {
+            p.setProperty("schreibverzoegerung.aktiv", "true");
+            p.setProperty("schreibverzoegerung.minimum_ms", "2200");
+            p.setProperty("schreibverzoegerung.maximum_ms", "3800");
+            p.setProperty("chat.typing_delay.migrated", "true");
+        }
+
+        long min = clamp(readLong(p, "schreibverzoegerung.minimum_ms", 2200), 0, 60_000);
+        long max = clamp(readLong(p, "schreibverzoegerung.maximum_ms", 3800), min, 120_000);
 
         if (!p.containsKey("ollama.autostart.migrated")) {
             p.setProperty("ki.aktiv", "true");
@@ -68,6 +78,7 @@ public record AutoresponseConfig(
         p.setProperty("ki.aktiv", Boolean.toString(aiEnabled));
         p.setProperty("ollama.autostart.migrated", "true");
         p.setProperty("chat.auto_reply.migrated", "true");
+        p.setProperty("chat.typing_delay.migrated", "true");
         p.setProperty("ki.alle_nachrichten", Boolean.toString(respondToEveryMessage));
         p.setProperty("ki.endpoint", aiEndpoint);
         p.setProperty("ki.modell", aiModel);
