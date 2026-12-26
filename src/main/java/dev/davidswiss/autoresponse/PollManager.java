@@ -9,6 +9,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,6 +29,7 @@ public final class PollManager {
     private final AtomicInteger yesVotes = new AtomicInteger();
     private final AtomicInteger noVotes = new AtomicInteger();
     private final Map<String, Boolean> currentVotes = new ConcurrentHashMap<>();
+    private final Deque<String> recentVotes = new ArrayDeque<>();
     private volatile long pollClosesAt;
     private volatile long lastPollAt;
     private volatile long lastVoteAt;
@@ -39,6 +42,7 @@ public final class PollManager {
         this.votesFile = statisticsFile == null ? null
                 : statisticsFile.resolveSibling("autoresponse-feedback-votes.csv");
         loadStatistics();
+        loadRecentVotes();
     }
 
     private void loadStatistics() {
@@ -53,6 +57,25 @@ public final class PollManager {
         } catch (IOException | RuntimeException error) {
             AutoresponseClient.LOGGER.warning("Feedback-Statistiken konnten nicht geladen werden: " + error.getMessage());
         }
+    }
+
+    private synchronized void loadRecentVotes() {
+        if (votesFile == null || !Files.isRegularFile(votesFile)) return;
+        try (var reader = Files.newBufferedReader(votesFile, StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("timestamp,")) continue;
+                String[] fields = line.split(",", 3);
+                if (fields.length == 3) addRecentVote(fields[1] + "=" + fields[2]);
+            }
+        } catch (IOException error) {
+            AutoresponseClient.LOGGER.warning("Letzte Feedback-Stimmen konnten nicht geladen werden: " + error.getMessage());
+        }
+    }
+
+    private void addRecentVote(String vote) {
+        recentVotes.addLast(vote);
+        while (recentVotes.size() > 5) recentVotes.removeFirst();
     }
 
     private static int parseCount(String value) {
@@ -137,6 +160,7 @@ public final class PollManager {
         if (yes) yesVotes.incrementAndGet(); else noVotes.incrementAndGet();
         lastVoteAt = now;
         appendVote(player, yes, now);
+        synchronized (this) { addRecentVote(player + "=" + (yes ? "Yes" : "No")); }
         saveStatistics();
         return true;
     }
@@ -158,6 +182,19 @@ public final class PollManager {
         } catch (IOException error) {
             AutoresponseClient.LOGGER.warning("Feedback-Stimme konnte nicht gespeichert werden: " + error.getMessage());
         }
+    }
+
+    public synchronized String recentVotesSummary() {
+        return recentVotes.isEmpty() ? "No answers yet" : String.join(" · ", recentVotes);
+    }
+
+    public synchronized String pollStatus() {
+        long remaining = pollClosesAt - System.currentTimeMillis();
+        if (remaining <= 0L) {
+            if (pollClosesAt != 0L) { pollClosesAt = 0L; currentVotes.clear(); }
+            return "Poll closed";
+        }
+        return "Poll open · " + currentVotes.size() + " votes · " + Math.max(1L, (remaining + 999L) / 1000L) + "s left";
     }
 
     public String statistics() {
