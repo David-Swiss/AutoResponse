@@ -11,7 +11,6 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Conversational local AI assistant with bounded per-player context and feedback prompts. */
 public final class ChatAssistant {
     private static final long PLAYER_COOLDOWN_MS = 12_000L;
-    private static final long DUEL_PLAYER_COOLDOWN_MS = 8_000L;
     private static final long GLOBAL_COOLDOWN_MS = 5_000L;
     private static final long DUPLICATE_WINDOW_MS = 45_000L;
     private static final int MAX_HISTORY_ITEMS = 10;
@@ -44,15 +43,15 @@ public final class ChatAssistant {
         AutoresponseConfig config = AutoresponseClient.config();
         if (config == null || !config.aiEnabled() || !AutoresponseClient.assistantRunning()) return;
 
-        boolean duelActive = AutoresponseClient.duelManager() != null
-                && AutoresponseClient.duelManager().isActive();
         String lower = clean.toLowerCase(Locale.ROOT);
         String ownName = client.player.getName().getString().toLowerCase(Locale.ROOT);
         String normalizedSender = sender.toLowerCase(Locale.ROOT);
         long now = System.currentTimeMillis();
         boolean mentioned = containsMention(lower, ownName) || containsMention(lower, "autoresponse");
         boolean conversationActive = activeConversationsUntil.getOrDefault(normalizedSender, 0L) > now;
-        if (mentioned || conversationActive || AutoresponseClient.assistantRunning()) {
+        boolean shouldRespond = config.respondToEveryMessage() || mentioned || conversationActive;
+        if (!shouldRespond) return;
+        if (mentioned || conversationActive) {
             activeConversationsUntil.put(normalizedSender, now + 90_000L);
         }
 
@@ -62,9 +61,8 @@ public final class ChatAssistant {
         if (previous != null && now - previous < DUPLICATE_WINDOW_MS) return;
         recentMessages.entrySet().removeIf(entry -> now - entry.getValue() > DUPLICATE_WINDOW_MS);
 
-        long playerCooldown = duelActive ? DUEL_PLAYER_COOLDOWN_MS : PLAYER_COOLDOWN_MS;
         if (now < globalCooldownUntil
-                || now - playerCooldowns.getOrDefault(normalizedSender, 0L) < playerCooldown) return;
+                || now - playerCooldowns.getOrDefault(normalizedSender, 0L) < PLAYER_COOLDOWN_MS) return;
 
         globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
         playerCooldowns.put(normalizedSender, now);
@@ -78,9 +76,7 @@ public final class ChatAssistant {
         }
 
         AutoresponseClient.ensureOllamaReady().thenCompose(ignored ->
-                ai.generate(config.aiEndpoint(), config.aiModel(), sender,
-                        duelActive ? profile + ", context=active friendly chat duel" : profile,
-                        clean, context))
+                ai.generate(config.aiEndpoint(), config.aiModel(), sender, profile, clean, context))
                 .thenAccept(reply -> {
                     if (reply == null || reply.isBlank()
                             || AutoresponseClient.sessionEpoch() != responseSession
