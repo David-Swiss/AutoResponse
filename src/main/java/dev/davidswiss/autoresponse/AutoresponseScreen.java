@@ -117,8 +117,12 @@ public final class AutoresponseScreen extends Screen {
         return addRenderableWidget(button);
     }
 
+    private int viewportBottom() {
+        return VIEW_TOP + Math.max(0, Math.min(MAX_VIEWPORT_HEIGHT, height - VIEW_TOP - VIEW_BOTTOM_MARGIN));
+    }
+
     private void updateScrollLayout() {
-        int viewportHeight = Math.max(0, Math.min(MAX_VIEWPORT_HEIGHT, height - VIEW_TOP - VIEW_BOTTOM_MARGIN));
+        int viewportHeight = Math.max(0, viewportBottom() - VIEW_TOP);
         int contentHeight = scrollButtons.size() * ROW_STEP - (ROW_STEP - BUTTON_HEIGHT);
         maxScroll = Math.max(0, contentHeight - viewportHeight);
         scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
@@ -126,17 +130,20 @@ public final class AutoresponseScreen extends Screen {
         for (int i = 0; i < scrollButtons.size(); i++) {
             Button button = scrollButtons.get(i);
             int y = VIEW_TOP + i * ROW_STEP - scrollOffset;
-            int viewportBottom = VIEW_TOP + viewportHeight;\n            boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= viewportBottom;
+            boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= viewportBottom();
             button.setY(fullyVisible ? y : -100);
             button.active = fullyVisible;
+            button.visible = fullyVisible;
         }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (mouseX >= 0 && mouseX <= width && mouseY >= VIEW_TOP && mouseY <= height - VIEW_BOTTOM_MARGIN
-                && maxScroll > 0 && verticalAmount != 0) {
-            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(verticalAmount) * ROW_STEP * 2));
+        if (maxScroll > 0 && verticalAmount != 0
+                && mouseX >= 0 && mouseX <= width
+                && mouseY >= VIEW_TOP && mouseY <= viewportBottom()) {
+            int direction = verticalAmount > 0 ? -1 : 1;
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset + direction * ROW_STEP * 2));
             updateScrollLayout();
             return true;
         }
@@ -227,7 +234,9 @@ public final class AutoresponseScreen extends Screen {
         else if (ai.contains("gestartet") || ai.contains("vorbereitet")) ai = "startet";
         else if (ai.contains("nicht bereit")) ai = "Fehler";
         else ai = "wartet";
-        String chat = AutoresponseClient.chatAssistantStatus();\n        if (chat.length() > 42) chat = chat.substring(0, 39) + "...";\n        return Component.literal("Ollama: " + ai + " · " + chat);
+        String chat = AutoresponseClient.chatAssistantStatus();
+        if (chat.length() > 42) chat = chat.substring(0, 39) + "...";
+        return Component.literal("Ollama: " + ai + " · " + chat);
     }
 
     private static Component pollStatsText() {
