@@ -16,7 +16,8 @@ Clientseitige Fabric-Mod für Minecraft Java 26.4.1 (Java 25).
 - Nach fünf KI-Antworten wird eine öffentliche Umfrage gestellt: „Was I helpful? Yes or No?“
 - Umfragen laufen 60 Sekunden; pro Spieler wird je Umfrage höchstens eine Stimme gezählt.
 - Ja-/Nein-Stimmen, Prozentwerte, Gesamtstimmen und letzter Abstimmungszeitpunkt werden gespeichert.
-- Stimmen werden in einer CSV-Datei protokolliert; die Gesamtwerte stehen in einer Properties-Datei.
+- Stimmen werden in einer CSV-Datei protokolliert; die Gesamtwerte stehen in einer Properties-Datei
+- Erkennt englische Runden-/Lobby-Meldungen, stellt sich zu Beginn jeder Sword-Runde im Chat auf Englisch vor und sendet nach bestätigtem Rundenende automatisch einmal `/queue Sword`..
 
 ## Lokale KI
 
@@ -45,4 +46,4 @@ gradle clean test build
 
 GitHub Actions führt Tests aus und lädt das JAR nur nach erfolgreichem Build als Artefakt hoch.
 
-AutoResponse ist ausschliesslich ein Chat-Assistent mit Feedback-Auswertung. Es gibt keine Duell-Erkennung, keine Kampfaktionen und keine automatische Kampf-Warteschlange.
+AutoResponse automatisiert den Chat-Assistenten und den erneuten Sword-Queue-Beitritt nach einer erkannten Runde. Es führt keine Kampfaktionen, Bewegungen oder Angriffe aus. Die Erkennung der Servermeldungen ist serverabhängig und muss im Spiel geprüft werden. Sämtliche KI-Nachrichten und Runden-Ankündigungen erfolgen auf Englisch.
