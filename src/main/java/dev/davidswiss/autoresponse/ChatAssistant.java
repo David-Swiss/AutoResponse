@@ -21,7 +21,7 @@ public final class ChatAssistant {
     private final Map<String, Long> recentMessages = new ConcurrentHashMap<>();
     private final Map<String, Deque<String>> conversations = new ConcurrentHashMap<>();
     private final Map<String, Long> activeConversationsUntil = new ConcurrentHashMap<>();
-    private volatile long globalCooldownUntil;
+    private volatile long globalCooldownUntil;\n    private volatile String status = "Waiting for chat messages";\n\n    public String status() { return status; }
 
     public ChatAssistant(PlayerMemoryStore memory, LocalAiClient ai) {
         this.memory = memory;
@@ -64,7 +64,7 @@ public final class ChatAssistant {
         if (now < globalCooldownUntil
                 || now - playerCooldowns.getOrDefault(normalizedSender, 0L) < PLAYER_COOLDOWN_MS) return;
 
-        globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
+        status = "Generating reply for " + sender;\n        globalCooldownUntil = now + GLOBAL_COOLDOWN_MS;
         playerCooldowns.put(normalizedSender, now);
         long responseSession = AutoresponseClient.sessionEpoch();
         Deque<String> history = conversations.computeIfAbsent(normalizedSender, ignored -> new ArrayDeque<>());
@@ -97,7 +97,7 @@ public final class ChatAssistant {
                 });
     }
 
-    private static boolean containsMention(String text, String term) {
+    private static String rootMessage(Throwable error) {\n        Throwable cause = error;\n        while (cause.getCause() != null) cause = cause.getCause();\n        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();\n    }\n\n    private static boolean containsMention(String text, String term) {
         if (term == null || term.isBlank()) return false;
         int from = 0;
         while ((from = text.indexOf(term, from)) >= 0) {
