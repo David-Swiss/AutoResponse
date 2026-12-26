@@ -13,7 +13,8 @@ public final class AutoresponseScreen extends Screen {
     private static final int BUTTON_HEIGHT = 20;
     private static final int ROW_STEP = 24;
     private static final int VIEW_TOP = 38;
-    private static final int VIEW_BOTTOM_MARGIN = 110;\n    private static final int MAX_VIEWPORT_HEIGHT = 360;
+    private static final int VIEW_BOTTOM_MARGIN = 110;
+    private static final int MAX_VIEWPORT_HEIGHT = 360;
 
     private final Screen parent;
     private final List<Button> scrollButtons = new ArrayList<>();
