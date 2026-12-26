@@ -2,6 +2,7 @@ package dev.davidswiss.autoresponse;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -121,7 +122,7 @@ public final class AutoresponseScreen extends Screen {
             int y = VIEW_TOP + i * ROW_STEP - scrollOffset;
             button.setY(y);
             boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= height - VIEW_BOTTOM_MARGIN;
-            button.visible = fullyVisible;
+            button.setY(fullyVisible ? y : -100);
             button.active = fullyVisible;
         }
     }
@@ -138,8 +139,8 @@ public final class AutoresponseScreen extends Screen {
     }
 
     @Override
-    public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         if (maxScroll > 0) {
             int trackX = width - 12;
             int trackTop = VIEW_TOP;
@@ -167,7 +168,7 @@ public final class AutoresponseScreen extends Screen {
         testAiButton.active = false;
         AutoresponseClient.testAiConnection().whenComplete((reply, error) -> Minecraft.getInstance().execute(() -> {
             if (testAiButton == null) return;
-            testAiButton.active = testAiButton.visible;
+            testAiButton.active = true;
             testAiButton.setMessage(Component.literal(error == null
                     ? "KI erreichbar: " + reply
                     : "KI nicht erreichbar (Konsole prüfen)"));
@@ -219,9 +220,7 @@ public final class AutoresponseScreen extends Screen {
         else if (ai.contains("gestartet") || ai.contains("vorbereitet")) ai = "startet";
         else if (ai.contains("nicht bereit")) ai = "Fehler";
         else ai = "wartet";
-        DuelManager manager = AutoresponseClient.duelManager();
-        String duel = manager == null ? "nicht bereit" : manager.status();
-        return Component.literal("KI: " + ai + " · " + compact(duel, 25));
+        return Component.literal("Lokale KI: " + ai);
     }
 
     private static Component pollStatsText() {
@@ -239,7 +238,7 @@ public final class AutoresponseScreen extends Screen {
     }
 
     private static Component startText() {
-        return Component.literal(AutoresponseClient.assistantRunning() ? "KI STOPPEN" : "KI STARTEN");
+        return Component.literal(AutoresponseClient.assistantStarting() ? "KI STARTET ..." : AutoresponseClient.assistantRunning() ? "KI STOPPEN" : "KI STARTEN");
     }
 
     private static Component profileQueueText() {
@@ -247,18 +246,13 @@ public final class AutoresponseScreen extends Screen {
                 + " · Queue: " + AutoresponseClient.pendingChatCount() + " · Löschen");
     }
 
-    private static String compact(String value, int max) {
-        if (value == null) return "";
-        return value.length() <= max ? value : value.substring(0, max - 1) + "…";
-    }
-
     private static Component label(String name, boolean enabled) {
         return Component.literal(name + ": " + (enabled ? "AN" : "AUS"));
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
-        super.resize(minecraft, width, height);
+    public void resize(int width, int height) {
+        super.resize(width, height);
         updateScrollLayout();
     }
 
