@@ -94,7 +94,7 @@ public final class AutoresponseScreen extends Screen {
             }
             refreshStatus();
         }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
-        pollStatsButton = addScrollButton(Button.builder(pollStatsText(), b -> {})
+        pollStatsButton = addScrollButton(Button.builder(pollStatsText(), b -> {\n                    PollManager polls = AutoresponseClient.pollManager();\n                    if (polls != null) b.setMessage(Component.literal(polls.statistics()));\n                })
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
         pollTimeButton = addScrollButton(Button.builder(pollTimeText(), b -> {})
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
@@ -120,7 +120,6 @@ public final class AutoresponseScreen extends Screen {
         for (int i = 0; i < scrollButtons.size(); i++) {
             Button button = scrollButtons.get(i);
             int y = VIEW_TOP + i * ROW_STEP - scrollOffset;
-            button.setY(y);
             boolean fullyVisible = y >= VIEW_TOP && y + BUTTON_HEIGHT <= height - VIEW_BOTTOM_MARGIN;
             button.setY(fullyVisible ? y : -100);
             button.active = fullyVisible;
@@ -234,7 +233,7 @@ public final class AutoresponseScreen extends Screen {
 
     private static Component pollTimeText() {
         PollManager manager = AutoresponseClient.pollManager();
-        return Component.literal("Letzte Antwort: " + (manager == null ? "—" : manager.lastVoteTime()));
+        return Component.literal("Letzte Stimme: " + (manager == null ? "—" : manager.lastVoteTime()));
     }
 
     private static Component startText() {
