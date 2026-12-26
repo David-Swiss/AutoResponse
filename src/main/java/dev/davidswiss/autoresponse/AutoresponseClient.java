@@ -27,7 +27,7 @@ public final class AutoresponseClient implements ClientModInitializer {
     private static DuelManager duelManager;
     private static PollManager pollManager;
     private static volatile long connectionEpoch;
-    private static volatile boolean assistantRunning;\n    private static volatile boolean assistantStarting;
+    private static volatile boolean assistantRunning;
 
     @Override
     public void onInitializeClient() {
@@ -69,10 +69,10 @@ public final class AutoresponseClient implements ClientModInitializer {
                 duelManager.onJoin();
             });
             ClientTickEvents.END_CLIENT_TICK.register(AutoresponseClient::tick);
-            LOGGER.info("AutoResponse bereit. Einstellungen mit O öffnen.");
+            LOGGER.info("Autoresponse ready. Press O for settings.");
             if (config.aiEnabled()) ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel());
         } catch (IOException exception) {
-            LOGGER.log(Level.SEVERE, "AutoResponse-Einstellungen konnten nicht geladen werden.", exception);
+            LOGGER.log(Level.SEVERE, "Autoresponse configuration could not be loaded.", exception);
             throw new IllegalStateException(exception);
         }
     }
@@ -102,28 +102,61 @@ public final class AutoresponseClient implements ClientModInitializer {
 
     public static boolean startAssistant() {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.getConnection() == null || assistantRunning || assistantStarting || config == null) return false;
+        if (client.player == null || client.getConnection() == null || assistantRunning || config == null) return false;
         if (!config.aiEnabled()) {
             updateConfig(new AutoresponseConfig(config.delayEnabled(), config.minimumDelayMillis(),
                     config.maximumDelayMillis(), true, config.respondToEveryMessage(),
                     config.reconnectEnabled(), config.aiEndpoint(), config.aiModel()));
         }
-        assistantStarting = true;
-        ensureOllamaReady().whenComplete((ignored, error) -> client.execute(() -> {
-            assistantStarting = false;
-            if (error != null) {
-                assistantRunning = false;
-                LOGGER.warning("KI-Start fehlgeschlagen: " + error.getMessage());
-                return;
-            }
-            if (client.player == null || client.getConnection() == null) return;
-            assistantRunning = true;
-            pollManager.startSession();
-            queueChatMessage("Hello! How are you?");
-            LOGGER.info("KI-Chatassistent gestartet.");
-        }));
+        assistantRunning = true;
+        pollManager.startSession();
+        queueChatMessage("Hello! How are you?");
+        ensureOllamaReady().exceptionally(error -> {
+            LOGGER.warning("KI konnte beim Start nicht vorbereitet werden: " + error.getMessage());
+            return null;
+        });
         return true;
     }
 
-    public static boolean assistantStarting() { return assistantStarting; }
+    public static void stopAssistant() {
+        assistantRunning = false;
+        if (pollManager != null) pollManager.stopSession();
+        if (chatDelayQueue != null) chatDelayQueue.clear();
+    }
 
+    public static long sessionEpoch() { return connectionEpoch; }
+    public static AutoresponseConfig config() { return config; }
+    public static ChatDelayQueue chatDelayQueue() { return chatDelayQueue; }
+    public static int playerProfileCount() { return memoryStore == null ? 0 : memoryStore.playerCount(); }
+    public static int pendingChatCount() { return chatDelayQueue == null ? 0 : chatDelayQueue.pendingCount(); }
+    public static void clearPlayerProfiles() { if (memoryStore != null) memoryStore.clear(); }
+    public static String ollamaStatus() { return ollamaManager == null ? "Ollama nicht initialisiert" : ollamaManager.status(); }
+    public static DuelManager duelManager() { return duelManager; }
+    public static PollManager pollManager() { return pollManager; }
+    public static void openChatDraft(String message) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null && client.getConnection() != null) {
+            client.gui.setScreen(new ChatScreen(message, false));
+        }
+    }
+
+    public static java.util.concurrent.CompletableFuture<Void> ensureOllamaReady() {
+        if (ollamaManager == null || config == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Ollama nicht initialisiert"));
+        return ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel());
+    }
+
+    public static java.util.concurrent.CompletableFuture<String> testAiConnection() {
+        if (aiClient == null || config == null || ollamaManager == null) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("KI nicht initialisiert"));
+        return ollamaManager.ensureReady(config.aiEndpoint(), config.aiModel())
+                .thenCompose(ignored -> aiClient.generate(config.aiEndpoint(), config.aiModel(), "Test", "neutral", "Reply with the single word OK."));
+    }
+
+    public static void updateConfig(AutoresponseConfig updated) {
+        config = updated;
+        if (updated.aiEnabled() && ollamaManager != null) ollamaManager.ensureReady(updated.aiEndpoint(), updated.aiModel());
+        chatDelayQueue.setDelayRange(updated.delayEnabled() ? updated.minimumDelayMillis() : 0L,
+                updated.delayEnabled() ? updated.maximumDelayMillis() : 0L);
+        try { updated.save(configPath); }
+        catch (IOException exception) { LOGGER.log(Level.SEVERE, "Settings could not be saved.", exception); }
+    }
+}
