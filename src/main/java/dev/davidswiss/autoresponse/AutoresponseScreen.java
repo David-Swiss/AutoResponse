@@ -94,8 +94,10 @@ public final class AutoresponseScreen extends Screen {
             }
             refreshStatus();
         }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
-        pollStatsButton = addScrollButton(Button.builder(pollStatsText(), b -> {\n                    PollManager polls = AutoresponseClient.pollManager();\n                    if (polls != null) b.setMessage(Component.literal(polls.statistics()));\n                })
-                .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
+        pollStatsButton = addScrollButton(Button.builder(pollStatsText(), b -> {
+            PollManager polls = AutoresponseClient.pollManager();
+            if (polls != null) b.setMessage(Component.literal(polls.statistics()));
+        }).bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
         pollTimeButton = addScrollButton(Button.builder(pollTimeText(), b -> {})
                 .bounds(wideLeft, 0, 224, BUTTON_HEIGHT).build());
         addScrollButton(Button.builder(Component.literal("Schließen"), b -> onClose())
