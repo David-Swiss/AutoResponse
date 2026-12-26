@@ -39,13 +39,13 @@ public record AutoresponseConfig(
         // A later explicit GUI opt-out is preserved because the migration marker is saved.
         if (!p.containsKey("ollama.autostart.migrated")) {
             p.setProperty("ki.aktiv", "true");
-            p.setProperty("ollama.autostart.migrated", "true");
+            p.setProperty("ollama.autostart.migrated", "true");\n        p.setProperty("chat.auto_reply.migrated", "true");
         }
         AutoresponseConfig config = new AutoresponseConfig(
                 Boolean.parseBoolean(p.getProperty("schreibverzoegerung.aktiv", "true")),
                 min, max,
                 Boolean.parseBoolean(p.getProperty("ki.aktiv", "true")),
-                Boolean.parseBoolean(p.getProperty("ki.alle_nachrichten", "false")),
+                Boolean.parseBoolean(p.getProperty("ki.alle_nachrichten", "true")),
                 Boolean.parseBoolean(p.getProperty("verbindung.automatisch_wiederherstellen", "false")),
                 p.getProperty("ki.endpoint", "http://127.0.0.1:11434/api/chat"),
                 p.getProperty("ki.modell", "qwen2.5:3b")
