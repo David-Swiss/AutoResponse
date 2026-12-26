@@ -3,12 +3,13 @@ name: Build Autoresponse
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -29,11 +30,24 @@ jobs:
           gradle-version: '9.9.0'
 
       - name: Test and build
-        run: gradle clean test build --no-daemon
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            gradle clean test build --no-daemon -Pmod_version="${VERSION}"
+          else
+            gradle clean test build --no-daemon
+          fi
 
-      - name: Upload mod jar
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: Autoresponse-${{ github.sha }}
           path: build/libs/*.jar
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/libs/autoresponse-${{ github.ref_name }}.jar
+          generate_release_notes: true
