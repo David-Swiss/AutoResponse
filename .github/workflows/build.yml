@@ -29,11 +29,20 @@ jobs:
         with:
           gradle-version: '9.9.0'
 
-      - name: Test and build
+      - name: Resolve release version
+        id: version
+        shell: bash
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-            gradle clean test build --no-daemon -Pmod_version="${VERSION}"
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test and build
+        run: |
+          if [[ -n "${{ steps.version.outputs.version }}" ]]; then
+            gradle clean test build --no-daemon -Pmod_version="${{ steps.version.outputs.version }}"
           else
             gradle clean test build --no-daemon
           fi
@@ -49,5 +58,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/libs/autoresponse-${{ github.ref_name }}.jar
+          files: build/libs/autoresponse-${{ steps.version.outputs.version }}.jar
           generate_release_notes: true
